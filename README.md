@@ -1,6 +1,6 @@
-# Sahaya (`with-internet` branch)
+# localchat (`with-internet` branch)
 
-Sahaya is an Expo and React Native bilingual assistant (English and Kannada) powered by Google's live **Gemini** models. All local/on-device GGUF model code (`llama.rn`, model downloads, local inference) has been removed on this branch.
+localchat is an Expo and React Native bilingual assistant (English and Kannada) powered by Google's live **Gemini** models. All local/on-device GGUF model code (`llama.rn`, model downloads, local inference) has been removed on this branch.
 
 It supports two ways to connect:
 
@@ -45,7 +45,7 @@ This runs:
 - `adb reverse tcp:8787 tcp:8787` (tunnels `http://127.0.0.1:8787` on the phone over USB to port `8787` on your laptop)
 - `node gemini_proxy.js` (receives chat requests over USB, calls Google's live Gemini API, and streams the answer back over USB)
 
-Open Sahaya on the phone and chat normally — all responses will route over USB through your laptop.
+Open localchat on the phone and chat normally — all responses will route over USB through your laptop.
 
 ---
 

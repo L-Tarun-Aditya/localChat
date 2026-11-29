@@ -120,7 +120,7 @@ export const en = {
       phoneLabel: 'Phone',
     },
     appInfo: {
-      title: 'Kannada Assistant',
+      title: 'localchat',
       upToDate: 'Up to date',
       checkNow: 'Check now',
       checking: 'Checking...',

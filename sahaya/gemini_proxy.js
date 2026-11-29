@@ -270,14 +270,14 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   const hasKey = Boolean(getApiKey());
-  console.log(`\n[Sahaya Gemini USB Proxy] Listening on http://127.0.0.1:${PORT}`);
-  console.log(`[Sahaya Gemini USB Proxy] Default model: ${DEFAULT_MODEL}`);
+  console.log(`\n[localchat Gemini USB Proxy] Listening on http://127.0.0.1:${PORT}`);
+  console.log(`[localchat Gemini USB Proxy] Default model: ${DEFAULT_MODEL}`);
   console.log(
     hasKey
-      ? '[Sahaya Gemini USB Proxy] GEMINI_API_KEY detected.'
-      : '[Sahaya Gemini USB Proxy] WARNING: GEMINI_API_KEY is not set in sahaya/.env!',
+      ? '[localchat Gemini USB Proxy] GEMINI_API_KEY detected.'
+      : '[localchat Gemini USB Proxy] WARNING: GEMINI_API_KEY is not set in sahaya/.env!',
   );
   console.log(
-    `[Sahaya Gemini USB Proxy] Ensure USB reverse tunnel is active: adb reverse tcp:${PORT} tcp:${PORT}\n`,
+    `[localchat Gemini USB Proxy] Ensure USB reverse tunnel is active: adb reverse tcp:${PORT} tcp:${PORT}\n`,
   );
 });

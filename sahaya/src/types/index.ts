@@ -1,4 +1,4 @@
-// Core domain types for [ai]sahaya
+// Core domain types for localchat
 // All domain logic references these types. Never scatter ad-hoc type definitions
 // throughout the codebase — add them here and export.
 

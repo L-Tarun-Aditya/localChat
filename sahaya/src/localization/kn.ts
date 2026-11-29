@@ -115,7 +115,7 @@ export const kn: Strings = {
       phoneLabel: 'ಫೋನ್',
     },
     appInfo: {
-      title: 'ಕನ್ನಡ ಸಹಾಯಕ',
+      title: 'localchat',
       upToDate: 'ಅಪ್ ಟು ಡೇಟ್',
       checkNow: 'ಈಗ ಪರಿಶೀಲಿಸಿ',
       checking: 'ಪರಿಶೀಲಿಸುತ್ತಿದ್ದೇನೆ...',
