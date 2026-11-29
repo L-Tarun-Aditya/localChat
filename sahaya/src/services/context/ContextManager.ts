@@ -1,6 +1,6 @@
 // ContextManager — tracks token usage and triggers compression when needed.
-// Uses the local inference provider's tokenize() for accurate counts when available,
-// falls back to the character approximation from appConfig.
+// Uses an optional tokenize() callback if provided, or falls back to
+// the character approximation from appConfig.
 
 import type { Message, ContextState } from '../../types';
 import { appConfig } from '../../config/appConfig';

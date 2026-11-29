@@ -3,40 +3,34 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
-  Animated,
   StyleSheet,
   SafeAreaView,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Spacing, Radii, Typography, Shadows } from '../../src/config/theme';
+import { Colors, Spacing, Radii, Shadows } from '../../src/config/theme';
 import { SText } from '../../src/components/SText';
 import {
   FloatingInput,
   WaveformAnimation,
   BottomNav,
   LanguageSwitcher,
-  LoadingState,
-  ErrorState,
 } from '../../src/components/index';
 import { MessageBubble } from '../../src/components/MessageBubble';
-import { ChatModelSelector } from '../../src/components/ChatModelSelector';
 import { useLocalization } from '../../src/state/LocalizationContext';
 import { conversationRepository } from '../../src/repositories/ConversationRepository';
 import { memoryRepository } from '../../src/repositories/MemoryRepository';
-import { localInferenceProvider } from '../../src/services/inference/LlamaCppInferenceProvider';
-import { sarvamProvider } from '../../src/services/online/SarvamProvider';
+import { geminiProvider } from '../../src/services/gemini/GeminiProvider';
+import { geminiConfigStore } from '../../src/services/gemini/GeminiConfigStore';
 import { GenerationController } from '../../src/services/inference/GenerationController';
 import { MemoryRetriever } from '../../src/services/memory/MemoryRetriever';
 import { memoryClassifier } from '../../src/services/memory/MemoryClassifier';
 import { contextManager } from '../../src/services/context/ContextManager';
-import { modelManager } from '../../src/services/models/ModelManager';
-import { modelRegistry } from '../../src/services/models/ModelRegistry';
-import type { Message } from '../../src/types';
+import type { GeminiTransport, Message } from '../../src/types';
 
 const generationController = new GenerationController();
 const memoryRetriever = new MemoryRetriever(memoryRepository, memoryClassifier);
@@ -54,55 +48,50 @@ export default function ChatScreen() {
   const [phase, setPhase] = useState<ChatPhase>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [conversationId, setConversationId] = useState<string | null>(routeConvId || null);
-  const [showOnlineFallback, setShowOnlineFallback] = useState(false);
   const [compressionRecommended, setCompressionRecommended] = useState(false);
   const [dbReady, setDbReady] = useState(false);
+  const [activeTransport, setActiveTransport] = useState<GeminiTransport | null>(null);
+  const [activeModel, setActiveModel] = useState<string>('gemini-2.5-flash');
+  const [needsSetup, setNeedsSetup] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
-  const recommendedModel = modelRegistry.getRecommended();
-  const [modelRecord, setModelRecord] = useState(
-    modelManager.getAllRecords().find((r) => r.modelId === recommendedModel?.id)
+  const refreshConnection = useCallback(async () => {
+    try {
+      const cfg = await geminiConfigStore.load();
+      setActiveModel(cfg.model);
+      const status = await geminiProvider.testConnection();
+      setActiveTransport(status.effectiveTransport);
+      setNeedsSetup(status.effectiveTransport === null);
+    } catch {
+      setNeedsSetup(true);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshConnection();
+    }, [refreshConnection]),
   );
 
-  useEffect(() => {
-    const unsub = modelManager.subscribe((records) => {
-      setModelRecord(records.find((r) => r.modelId === recommendedModel?.id));
-    });
-    return unsub;
-  }, [recommendedModel]);
-
-  // Initialize repositories and auto-load model if already installed
+  // Initialize repositories and load existing conversation if navigated from history
   useEffect(() => {
     const initDB = async () => {
       try {
         await conversationRepository.initialize();
         await memoryRepository.initialize();
         setDbReady(true);
-        
+
         if (routeConvId) {
           const conv = await conversationRepository.getConversation(routeConvId);
           if (conv) setMessages(conv.messages);
         }
-        
-        // Auto-initialize the model if it's already installed on disk
-        if (!localInferenceProvider.isReady()) {
-          const definitions = modelRegistry.getAll();
-          await modelManager.initialize(definitions);
-          const definition = await modelManager.getPreferredInstalledModel(definitions);
-          const record = definition && modelManager.getRecord(definition.id);
-          if (definition && record?.localPath && record.state !== 'active') {
-            await modelManager.activateModel(definition);
-          } else if (definition && record?.localPath && !localInferenceProvider.isReady()) {
-            await modelManager.activateModel(definition);
-          }
-        }
       } catch (err) {
-        console.error('🚀 INIT FAILED:', err);
+        console.error('INIT FAILED:', err);
         setDbReady(true);
       }
     };
     initDB();
-  }, []);
+  }, [routeConvId]);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
@@ -112,23 +101,22 @@ export default function ChatScreen() {
     const text = inputText.trim();
     if (!text || phase === 'generating') return;
     setInputText('');
-    setShowOnlineFallback(false);
     setPhase('generating');
     setErrorMessage('');
 
-    // Ensure we have a conversation
     let convId = conversationId;
     if (!convId && dbReady) {
       try {
         const conv = await conversationRepository.createConversation(text.slice(0, 50));
         convId = conv.id;
         setConversationId(convId);
-      } catch { convId = `local-${Date.now()}`; }
+      } catch {
+        convId = `chat-${Date.now()}`;
+      }
     } else if (!convId) {
-      convId = `local-${Date.now()}`;
+      convId = `chat-${Date.now()}`;
     }
 
-    // Build user message
     const userMsg: Message = {
       id: `msg-${Date.now()}`,
       conversationId: convId,
@@ -141,20 +129,18 @@ export default function ChatScreen() {
     setMessages(updatedMessages);
     scrollToBottom();
 
-    // Save user message
     if (dbReady && convId) {
       conversationRepository.addMessage(userMsg).catch(() => {});
     }
 
-    // Update context
     const ctxState = await contextManager.addMessage(userMsg);
     if (ctxState.compressionRecommended) setCompressionRecommended(true);
 
     try {
-      // Retrieve relevant memories
-      const { contextBlock } = await memoryRetriever.retrieve(text).catch(() => ({ memories: [], contextBlock: '' }));
+      const { contextBlock } = await memoryRetriever
+        .retrieve(text)
+        .catch(() => ({ memories: [], contextBlock: '' }));
 
-      // Inject memory context into first system message if available
       const messagesWithContext: Message[] = contextBlock
         ? [
             {
@@ -170,34 +156,35 @@ export default function ChatScreen() {
 
       const signal = generationController.start();
       let fullResponse = '';
+      let usedTransport: GeminiTransport | undefined;
       setStreamingContent('');
 
-      if (localInferenceProvider.isReady()) {
-        // Stream from local model
-        const stream = localInferenceProvider.stream(messagesWithContext, { signal });
-        for await (const chunk of stream) {
-          if (chunk.done) break;
-          // Clean model tag hallucinations from the stream
-          const cleanDelta = chunk.delta
-            .replace(/<end_of_turn>|<eos>|<\/s>|### Instruction:|\[INST\]|\[\/INST\]/gi, '');
-            
-          fullResponse += cleanDelta;
-          setStreamingContent(fullResponse);
-          scrollToBottom();
-        }
-      } else {
-        // Model not loaded — suggest online or show setup
-        fullResponse = strings.model.notInstalled;
-        setShowOnlineFallback(true);
-      }
-      generationController.complete();
+      const stream = geminiProvider.stream(
+        messagesWithContext.map((m) => ({ role: m.role, content: m.content })),
+        { signal },
+      );
 
-      // DEBUG: Send log back to laptop
+      for await (const chunk of stream) {
+        if (chunk.transport) {
+          usedTransport = chunk.transport;
+        }
+        if (chunk.done) break;
+        fullResponse += chunk.delta;
+        setStreamingContent(fullResponse);
+        scrollToBottom();
+      }
+
+      generationController.complete();
+      if (usedTransport) {
+        setActiveTransport(usedTransport);
+        setNeedsSetup(false);
+      }
+
       if (__DEV__ && Constants.expoConfig?.hostUri) {
         const laptopIp = Constants.expoConfig.hostUri.split(':')[0];
         fetch(`http://${laptopIp}:3000/log`, {
           method: 'POST',
-          body: JSON.stringify({ prompt: text, response: fullResponse })
+          body: JSON.stringify({ prompt: text, response: fullResponse }),
         }).catch(() => {});
       }
 
@@ -208,7 +195,12 @@ export default function ChatScreen() {
           role: 'assistant',
           content: fullResponse,
           createdAt: Date.now(),
-          metadata: { provider: 'local', streamed: true },
+          metadata: {
+            provider: 'gemini',
+            transport: usedTransport ?? geminiProvider.getLastTransport() ?? undefined,
+            model: activeModel,
+            streamed: true,
+          },
         };
         setMessages((prev) => [...prev, assistantMsg]);
         setStreamingContent('');
@@ -222,11 +214,8 @@ export default function ChatScreen() {
       generationController.complete();
       setStreamingContent('');
       const msg = err instanceof Error ? err.message : strings.errors.generationFailed;
-      if (msg.toLowerCase().includes('cancel')) {
-        // User stopped — don't show error
-      } else {
+      if (!msg.toLowerCase().includes('cancel')) {
         setErrorMessage(msg);
-        setShowOnlineFallback(true);
       }
     } finally {
       setPhase('idle');
@@ -235,76 +224,32 @@ export default function ChatScreen() {
 
   const handleStop = () => {
     generationController.cancel();
-    localInferenceProvider.cancel();
     setPhase('idle');
     setStreamingContent('');
-  };
-
-  const handleOnlineSearch = async () => {
-    if (!inputText && messages.length === 0) return;
-    setShowOnlineFallback(false);
-    setPhase('generating');
-
-    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
-    if (!lastUserMsg) { setPhase('idle'); return; }
-
-    const signal = generationController.start();
-    let fullResponse = '';
-    setStreamingContent('');
-
-    try {
-      const onlineMsgs = messages.map((m) => ({ role: m.role, content: m.content }));
-      const stream = sarvamProvider.stream(onlineMsgs, { signal });
-      for await (const chunk of stream) {
-        if (chunk.done) break;
-        const cleanDelta = chunk.delta
-          .replace(/<end_of_turn>|<eos>|<\/s>|### Instruction:|\[INST\]|\[\/INST\]/gi, '');
-        fullResponse += cleanDelta;
-        setStreamingContent(fullResponse);
-        scrollToBottom();
-      }
-      generationController.complete();
-
-      if (fullResponse.trim()) {
-        const assistantMsg: Message = {
-          id: `msg-${Date.now()}-online`,
-          conversationId: conversationId ?? 'local',
-          role: 'assistant',
-          content: fullResponse,
-          createdAt: Date.now(),
-          metadata: { usedOnlineProvider: true, provider: 'sarvam', streamed: true },
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-        setStreamingContent('');
-        scrollToBottom();
-
-        if (dbReady && conversationId) {
-          conversationRepository.addMessage(assistantMsg).catch(() => {});
-        }
-      }
-    } catch {
-      setErrorMessage(strings.errors.onlineFailed);
-    } finally {
-      setPhase('idle');
-    }
   };
 
   const handleTransferLog = () => {
     if (__DEV__ && Constants.expoConfig?.hostUri) {
       const laptopIp = Constants.expoConfig.hostUri.split(':')[0];
-      const transcript = messages.map(m => `${m.role.toUpperCase()}:\n${m.content}`).join('\n\n');
+      const transcript = messages.map((m) => `${m.role.toUpperCase()}:\n${m.content}`).join('\n\n');
       fetch(`http://${laptopIp}:3000/log`, {
         method: 'POST',
-        body: JSON.stringify({ prompt: 'ENTIRE TRANSCRIPT', response: transcript })
+        body: JSON.stringify({ prompt: 'ENTIRE TRANSCRIPT', response: transcript }),
       })
-      .then(() => alert('Transcript sent to laptop!'))
-      .catch(err => alert('Failed to send: ' + err.message));
+        .then(() => alert('Transcript sent to laptop!'))
+        .catch((err) => alert('Failed to send: ' + err.message));
     } else {
-      alert('Cannot determine laptop IP. Are you on same Wi-Fi?');
+      alert('Cannot determine laptop IP.');
     }
   };
 
   const isIdle = messages.length === 0 && !streamingContent;
+  const transportLabel =
+    activeTransport === 'usb-proxy'
+      ? strings.chat.usbProxyTag
+      : activeTransport === 'direct'
+        ? strings.chat.directTag
+        : strings.chat.cloudTag;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -319,13 +264,18 @@ export default function ChatScreen() {
             <SText variant="headlineMd" style={{ fontWeight: '600' }}>[ai]sahaya</SText>
           </View>
           <View style={styles.headerRight}>
-            <TouchableOpacity onPress={handleTransferLog} style={[styles.avatarBtn, { marginRight: 8, backgroundColor: Colors.primaryContainer }]}>
-              <Ionicons name="cloud-upload-outline" size={18} color={Colors.onPrimaryContainer} />
-            </TouchableOpacity>
+            {__DEV__ && (
+              <TouchableOpacity
+                onPress={handleTransferLog}
+                style={[styles.avatarBtn, { marginRight: 4, backgroundColor: Colors.primaryContainer, borderRadius: 22 }]}
+              >
+                <Ionicons name="cloud-upload-outline" size={18} color={Colors.onPrimaryContainer} />
+              </TouchableOpacity>
+            )}
             <LanguageSwitcher />
             <TouchableOpacity onPress={() => router.push('/settings')} style={styles.avatarBtn}>
               <View style={styles.avatarPlaceholder}>
-                <Ionicons name="person-outline" size={18} color={Colors.onSurfaceVariant} />
+                <Ionicons name="settings-outline" size={18} color={Colors.onSurfaceVariant} />
               </View>
             </TouchableOpacity>
           </View>
@@ -339,16 +289,23 @@ export default function ChatScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <ChatModelSelector disabled={phase === 'generating'} />
           {isIdle ? (
             <View style={styles.idleCenter}>
-              {/* Privacy tag */}
-              <View style={styles.privacyTag}>
-                <Ionicons name="lock-closed-outline" size={12} color={Colors.primary} />
+              {/* Transport status tag */}
+              <TouchableOpacity
+                onPress={() => router.push('/settings')}
+                style={styles.cloudTag}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name={activeTransport === 'usb-proxy' ? 'hardware-chip-outline' : 'sparkles-outline'}
+                  size={13}
+                  color={Colors.primary}
+                />
                 <SText variant="labelSm" color={Colors.primary}>
-                  {strings.chat.privacyTag}
+                  {transportLabel} • {activeModel}
                 </SText>
-              </View>
+              </TouchableOpacity>
 
               {/* Hero question */}
               <View style={styles.heroSection}>
@@ -360,30 +317,21 @@ export default function ChatScreen() {
                 </SText>
               </View>
 
-              {/* Setup / Waveform */}
+              {/* Waveform or setup notice */}
               <View style={styles.waveDivider}>
-                {(!modelRecord || modelRecord.state === 'not-installed' || modelRecord.state === 'error') ? (
-                  <View style={{ marginVertical: 16, alignItems: 'center' }}>
-                    <SText variant="bodyMd" color={Colors.error} style={{ marginBottom: 12, textAlign: 'center' }}>
-                      {strings.model.notInstalled}
+                {needsSetup ? (
+                  <View style={styles.setupCard}>
+                    <SText variant="bodySm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center', marginBottom: 10 }}>
+                      {strings.errors.geminiKeyMissing}
                     </SText>
                     <TouchableOpacity
-                      onPress={() => router.push('/model')}
-                      style={{ backgroundColor: Colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: Radii.full }}
+                      onPress={() => router.push('/settings')}
+                      style={styles.setupButton}
                     >
                       <SText variant="labelMd" color={Colors.onPrimary}>
-                        {strings.model.downloadButton} (1.5 GB)
+                        {strings.activeChat.configureGemini}
                       </SText>
                     </TouchableOpacity>
-                  </View>
-                ) : modelRecord.state === 'downloading' || modelRecord.state === 'verifying' ? (
-                  <View style={{ marginVertical: 16, alignItems: 'center', width: '100%', paddingHorizontal: 40 }}>
-                    <SText variant="labelSm" color={Colors.secondary} style={{ marginBottom: 8 }}>
-                      {modelRecord.state === 'verifying' ? strings.model.verifyingLabel : strings.model.downloadingLabel}
-                    </SText>
-                    <View style={{ width: '100%', height: 6, backgroundColor: Colors.surfaceContainerHigh, borderRadius: 3, overflow: 'hidden' }}>
-                      <View style={{ height: '100%', backgroundColor: Colors.secondary, width: `${modelRecord.downloadProgress ?? 0}%` }} />
-                    </View>
                   </View>
                 ) : (
                   <>
@@ -415,11 +363,10 @@ export default function ChatScreen() {
             </View>
           ) : (
             <View style={styles.messageList}>
-              {/* Online indicator */}
               <View style={styles.onlineIndicator}>
                 <View style={styles.pulseDot} />
                 <SText variant="labelSm" color={Colors.onSurfaceVariant}>
-                  {strings.chat.onlineTag}
+                  {transportLabel}
                 </SText>
               </View>
 
@@ -441,37 +388,18 @@ export default function ChatScreen() {
                 />
               ) : null}
 
-              {/* Online fallback card */}
-              {showOnlineFallback && (
-                <View style={styles.fallbackCard}>
-                  <View style={styles.fallbackHeader}>
-                    <Ionicons name="wifi-outline" size={18} color={Colors.onSurface} />
-                    <SText variant="labelMd" style={{ fontWeight: '500' }}>
-                      {strings.activeChat.onlineFallbackTitle}
-                    </SText>
-                  </View>
-                  <View style={styles.fallbackButtons}>
-                    <TouchableOpacity
-                      onPress={() => setShowOnlineFallback(false)}
-                      style={styles.fallbackBtnSecondary}
-                    >
-                      <SText variant="labelMd">{strings.activeChat.keepLocal}</SText>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={handleOnlineSearch}
-                      style={styles.fallbackBtnPrimary}
-                    >
-                      <Ionicons name="globe-outline" size={16} color={Colors.onPrimary} />
-                      <SText variant="labelMd" color={Colors.onPrimary}>{strings.activeChat.searchOnline}</SText>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-
               {/* Error */}
               {errorMessage ? (
-                <View style={{ paddingHorizontal: 4 }}>
+                <View style={styles.errorCard}>
                   <SText variant="bodySm" color={Colors.error}>{errorMessage}</SText>
+                  <TouchableOpacity
+                    onPress={() => router.push('/settings')}
+                    style={{ marginTop: 8, alignSelf: 'flex-start' }}
+                  >
+                    <SText variant="labelSm" color={Colors.primary} style={{ fontWeight: '600' }}>
+                      {strings.activeChat.configureGemini}
+                    </SText>
+                  </TouchableOpacity>
                 </View>
               ) : null}
 
@@ -487,7 +415,6 @@ export default function ChatScreen() {
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => {
-                        // Compress: keep last 4 messages only
                         setMessages((prev) => prev.slice(-4));
                         contextManager.reset(0);
                         setCompressionRecommended(false);
@@ -499,8 +426,6 @@ export default function ChatScreen() {
                   </View>
                 </View>
               )}
-
-
             </View>
           )}
         </ScrollView>
@@ -528,7 +453,6 @@ export default function ChatScreen() {
             />
           )}
         </View>
-
       </KeyboardAvoidingView>
       <BottomNav />
     </SafeAreaView>
@@ -556,7 +480,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: Spacing.margin, paddingBottom: 180 },
   idleCenter: { flex: 1, alignItems: 'center', paddingTop: 16 },
-  privacyTag: {
+  cloudTag: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: Colors.surfaceContainerLow,
     paddingHorizontal: 14, paddingVertical: 6,
@@ -570,19 +494,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 8,
     borderRadius: Radii.full,
   },
+  setupCard: {
+    marginVertical: 16,
+    alignItems: 'center',
+    backgroundColor: Colors.surfaceContainerLow,
+    padding: Spacing.md,
+    borderRadius: Radii.default,
+    maxWidth: 320,
+  },
+  setupButton: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: Radii.full,
+  },
   messageList: { paddingTop: 16 },
   onlineIndicator: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     marginBottom: Spacing.sm,
   },
   pulseDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.primary },
-  fallbackCard: {
-    backgroundColor: Colors.surfaceContainerLow,
+  errorCard: {
+    backgroundColor: Colors.errorContainer + '35',
     borderRadius: Radii.default,
     padding: Spacing.md,
     marginVertical: Spacing.sm,
   },
-  fallbackHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.sm },
   fallbackButtons: { flexDirection: 'row', gap: 8, marginTop: Spacing.xs },
   fallbackBtnSecondary: {
     flex: 1, paddingVertical: 10, borderRadius: Radii.full,

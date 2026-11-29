@@ -1,145 +1,74 @@
-# Sahaya
+# Sahaya (`with-internet` branch)
 
-Sahaya is an Expo and React Native mobile app for private, on-device conversations in English and Kannada. It runs small GGUF language models on the phone through `llama.rn` and `llama.cpp`. After a model has been downloaded, local chat can run without an internet connection.
+Sahaya is an Expo and React Native bilingual assistant (English and Kannada) powered by Google's live **Gemini** models. All local/on-device GGUF model code (`llama.rn`, model downloads, local inference) has been removed on this branch.
 
-This project is a working college demo. The model selector is intended for testing different local models; it does not download models itself.
+It supports two ways to connect:
 
-## What's in this repository
+1. **Direct Internet (Phone has Wi-Fi / Mobile Data)** — the phone app calls the Gemini REST API directly.
+2. **USB Laptop Proxy (Phone has NO internet, connected via USB to a laptop that HAS internet)** — the phone sends requests over the USB cable via `adb reverse` to a lightweight proxy running on the laptop, which calls Gemini using the laptop's internet and returns the streamed response back to the phone.
 
-- `sahaya/` — the Expo mobile app.
-- `docs/` — project decisions and development notes.
-- `ui_reference/` and `here are the PNGs/` — UI reference material.
+---
 
-Run app commands from the `sahaya/` directory.
+## 1. Add your Gemini API key
 
-## Requirements
+Open `sahaya/.env` (created from `sahaya/.env.example`, already gitignored) and paste your API key from [Google AI Studio](https://aistudio.google.com/apikey):
 
-You need the following software on a new computer:
+```env
+# Used by the laptop USB proxy (gemini_proxy.js)
+GEMINI_API_KEY=your_key_here
 
-1. **Git** — [install Git](https://git-scm.com/downloads) to download the project source.
-2. **Node.js and npm** — install Node.js from [nodejs.org](https://nodejs.org/en/download/). Use Node.js 22.13 or newer in the 22.x line, or Node.js 24.3 or newer. npm is included with Node.js. The project uses a lockfile, so install packages with `npm ci`.
-3. **An Expo account** — EAS uses this account to build the Android app in Expo's cloud.
-4. **An Android phone** — used to install and test the cloud-built APK. Android Studio is optional and is only needed if you want to use an Android emulator. The laptop does not need Android Studio, Android SDK, or a JDK to build through EAS.
+# Optional: Used by the phone app directly when the phone has internet
+EXPO_PUBLIC_GEMINI_API_KEY=your_key_here
 
-The app uses `llama.rn`, a native library. It cannot run in Expo Go; it needs an Android development build or a standalone APK. EAS compiles those builds in Expo's cloud. An iOS build requires macOS and Xcode only if you later choose to build for iOS.
-
-## Get the source
-
-Install Git and clone the GitHub repository:
-
-```bash
-git clone https://github.com/L-Tarun-Aditya/localChat.git
-cd localChat
+GEMINI_MODEL=gemini-2.5-flash
+EXPO_PUBLIC_GEMINI_MODEL=gemini-2.5-flash
+EXPO_PUBLIC_GEMINI_PROXY_URL=http://127.0.0.1:8787
+EXPO_PUBLIC_GEMINI_MODE=auto
 ```
 
-The model-agnostic work is on the `model-agnostic-development` branch. GitHub only receives committed changes; uncommitted files on the original computer will not be included by a push. Before changing computers, commit the work you want to transfer and push the branch:
+You can also paste or update the API key, model (`gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.0-flash`), and connection mode directly inside the **Settings** screen on the phone.
+
+---
+
+## 2. Run Phone WITHOUT Internet (USB -> Laptop -> Gemini)
+
+1. Turn **off** Wi-Fi and Mobile Data on your Android phone (Airplane Mode works too).
+2. Enable **USB Debugging** on the phone and plug it into your laptop via USB.
+3. Make sure your laptop has internet and `GEMINI_API_KEY` is pasted in `sahaya/.env`.
+4. From `sahaya/`, run:
 
 ```bash
-git status
-git add <files-to-transfer>
-git commit -m "Describe the changes"
-git push -u origin model-agnostic-development
+npm run usb-proxy
 ```
 
-Then fetch and switch to the published branch on the new computer:
+This runs:
+- `adb reverse tcp:8787 tcp:8787` (tunnels `http://127.0.0.1:8787` on the phone over USB to port `8787` on your laptop)
+- `node gemini_proxy.js` (receives chat requests over USB, calls Google's live Gemini API, and streams the answer back over USB)
+
+Open Sahaya on the phone and chat normally — all responses will route over USB through your laptop.
+
+---
+
+## 3. Run Phone WITH Internet (Standalone, no laptop needed)
+
+1. Put your key in `EXPO_PUBLIC_GEMINI_API_KEY` inside `sahaya/.env` before building/starting Expo, **or** paste your API key inside **Settings -> Gemini Connection** on the phone.
+2. With `EXPO_PUBLIC_GEMINI_MODE=auto` (default), if the USB proxy is not running, the app automatically uses the direct Gemini API over the phone's internet.
+
+---
+
+## 4. Development & Verification
+
+Run from `sahaya/`:
 
 ```bash
-git fetch origin
-git switch model-agnostic-development
-```
-
-If Git reports that the branch does not exist, it has not been published to GitHub yet. Push it from the computer where the branch exists before continuing.
-
-## Install JavaScript dependencies
-
-Move into the app directory and install the exact dependency versions from the lockfile:
-
-```bash
-cd sahaya
 npm ci
+npm run typecheck
+npm test -- --runInBand
+npx expo start
 ```
 
-Do not use Expo Go for this app. The native `llama.rn` runtime must be compiled into the app.
-
-## Build the Android development app in Expo's cloud
-
-EAS compiles the native Android app on Expo's build servers. The laptop is used to run commands and, during development, the Metro JavaScript server. The phone is used to install and test the compiled app. Neither the laptop nor the phone compiles the native app.
-
-From `sahaya/`, sign in to Expo and request a development build:
-
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest build --platform android --profile development
-```
-
-When the cloud build finishes, open the build link on the Android phone and install the APK. Android may ask you to allow installation from that source. The `development` profile creates an app with Expo's development client included.
-
-To serve the JavaScript app from the laptop during development, keep the phone and laptop on the same Wi-Fi network. Start Metro from `sahaya/`:
-
-```bash
-npx expo start --dev-client
-```
-
-Open Sahaya's development menu on the phone and connect to the laptop's Metro server. This connection serves JavaScript while you develop; it does not compile the Android app. You can also install and test the cloud-built development APK on an Android emulator, if one is available.
-
-## Build a standalone APK in Expo's cloud
-
-For a version that does not need Metro or a laptop while running, ask EAS to create a standalone APK with the `preview` profile:
+Because `llama.rn` has been removed, the app can run in Expo Go or be built as a lightweight APK with EAS:
 
 ```bash
 npx eas-cli@latest build --platform android --profile preview
 ```
-
-When EAS finishes, open the build link on the phone and install the APK. The phone needs an internet connection to download a model the first time. After a model is installed, local chat can run without Metro or internet access.
-
-## Download and switch local models
-
-The app currently has these code-configured GGUF model candidates:
-
-| Model | Approximate download size |
-| --- | ---: |
-| Samastam Instruct v1, Q4_K_S | 1.47 GB |
-| Gemma 3 1B Instruct, Q4_K_M | 806 MB |
-| Qwen3 1.7B, Q4_K_M | 1.11 GB |
-
-Model files are downloaded to the phone, one model at a time. The first-run onboarding flow downloads the recommended Samastam model. To try a different candidate later, open **Settings**, go to the model section, and open model management. Download the model there. In chat, use the model dropdown to switch between installed models. The dropdown indicates which model is active, which installed models can be activated, and which models still need to be downloaded. Remove a model from model management before downloading another if you need to free device storage.
-
-The model list, download URLs, and model-specific prompt and sampling settings are defined in `sahaya/src/services/models/ModelRegistry.ts`. To add or change a candidate, update the registry and its generation profile.
-
-## Useful development commands
-
-Run these commands from `sahaya/`:
-
-```bash
-npm run typecheck
-npm test -- --runInBand
-npx expo start --dev-client
-```
-
-To build and install the native Android development app, use `npx expo run:android` as described above.
-
-## Troubleshooting
-
-### `adb devices` shows no phone
-
-Check the USB cable, approve the phone's debugging prompt, and make sure Android SDK Platform-Tools are installed. Run `adb devices` again.
-
-### The app says the model is not installed
-
-The model file is stored on the phone and is not included in the source checkout or APK. Connect to the internet and download a model from onboarding or model management.
-
-### The phone cannot connect to Metro
-
-For development, keep Metro running on the laptop and put the phone and laptop on the same network. Some networks block devices from connecting to each other. A standalone APK built with EAS's `preview` profile does not use Metro.
-
-### A native dependency changed
-
-Request a new EAS development build after changes to native dependencies or native Expo configuration:
-
-```bash
-npx eas-cli@latest build --platform android --profile development
-```
-
-## Privacy and network behavior
-
-Local model inference and conversation storage are on the phone. No API key is needed for local inference. Internet is used to install dependencies, build the app, and download a model. The optional online-provider configuration is separate from local inference and may require a server proxy; do not put API secrets in the mobile app.

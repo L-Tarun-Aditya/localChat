@@ -35,9 +35,9 @@ export function MessageBubble({ message, streaming = false }: MessageBubbleProps
           {streaming && <SText variant="bodyMd" color={Colors.primary}> ▋</SText>}
         </SText>
       </View>
-      {message.metadata?.usedOnlineProvider && (
+      {message.metadata?.transport && (
         <SText variant="labelSm" color={Colors.secondary} style={{ marginTop: 4, paddingLeft: 4 }}>
-          via online search
+          {message.metadata.transport === 'usb-proxy' ? 'via USB laptop proxy' : 'via Gemini'}
         </SText>
       )}
     </View>

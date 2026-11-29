@@ -3,6 +3,7 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
+  TextInput,
   StyleSheet,
   SafeAreaView,
 } from 'react-native';
@@ -10,12 +11,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radii, Shadows } from '../../src/config/theme';
+import { appConfig } from '../../src/config/appConfig';
 import { SText } from '../../src/components/SText';
 import { SettingsRow } from '../../src/components/index';
 import { useLocalization } from '../../src/state/LocalizationContext';
 import { LANGUAGE_LABELS, type SupportedLanguage } from '../../src/localization';
-import { modelRegistry } from '../../src/services/models/ModelRegistry';
-import { modelManager } from '../../src/services/models/ModelManager';
+import { geminiConfigStore } from '../../src/services/gemini/GeminiConfigStore';
+import { geminiProvider } from '../../src/services/gemini/GeminiProvider';
+import type { GeminiConnectionMode } from '../../src/types';
+
+const CONNECTION_MODES: Array<{ value: GeminiConnectionMode; label: string }> = [
+  { value: 'auto', label: 'Auto (USB -> Direct)' },
+  { value: 'usb-proxy', label: 'USB Laptop Proxy' },
+  { value: 'direct', label: 'Direct Internet' },
+];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -23,22 +32,62 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [checkStatus, setCheckStatus] = useState<'idle' | 'checking' | 'done'>('idle');
 
-  const recommendedModel = modelRegistry.getRecommended();
-  const [record, setRecord] = useState(
-    modelManager.getAllRecords().find((r) => r.modelId === recommendedModel?.id)
-  );
+  const [apiKey, setApiKey] = useState('');
+  const [model, setModel] = useState<string>(appConfig.gemini.defaultModel);
+  const [proxyUrl, setProxyUrl] = useState<string>(appConfig.gemini.defaultProxyUrl);
+  const [mode, setMode] = useState<GeminiConnectionMode>('auto');
+  const [savedBanner, setSavedBanner] = useState(false);
+  const [testResult, setTestResult] = useState<string>('');
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => {
-    const unsub = modelManager.subscribe((records) => {
-      setRecord(records.find((r) => r.modelId === recommendedModel?.id));
+    geminiConfigStore.load().then((cfg) => {
+      setApiKey(cfg.apiKey);
+      setModel(cfg.model);
+      setProxyUrl(cfg.proxyUrl);
+      setMode(cfg.mode);
     });
-    // Ensure records are loaded if visiting settings first
-    modelManager.initialize(modelRegistry.getAll());
-    return unsub;
-  }, [recommendedModel]);
+  }, []);
 
-  const isInstalled = record?.state === 'installed' || record?.state === 'active';
-  const isActive = record?.state === 'active';
+  const handleSaveGemini = async () => {
+    await geminiConfigStore.save({
+      apiKey,
+      model,
+      proxyUrl,
+      mode,
+    });
+    setSavedBanner(true);
+    setTimeout(() => setSavedBanner(false), 2000);
+  };
+
+  const handleTestConnection = async () => {
+    setTesting(true);
+    setTestResult('');
+    try {
+      await geminiConfigStore.save({ apiKey, model, proxyUrl, mode });
+      const res = await geminiProvider.testConnection();
+      if (res.effectiveTransport === 'usb-proxy') {
+        const keyNote = res.proxy.hasApiKey
+          ? 'laptop .env key ready'
+          : 'using phone key override';
+        setTestResult(`Connected via USB Laptop Proxy (${keyNote}).`);
+      } else if (res.effectiveTransport === 'direct') {
+        setTestResult('Direct Gemini API key configured (uses phone internet).');
+      } else if (!res.proxy.reachable && mode === 'usb-proxy') {
+        setTestResult(
+          `USB proxy unreachable at ${proxyUrl}. Run \`npm run usb-proxy\` on laptop.`,
+        );
+      } else {
+        setTestResult(
+          'Not ready: paste GEMINI_API_KEY in sahaya/.env (for USB proxy) or enter key above.',
+        );
+      }
+    } catch (err) {
+      setTestResult(err instanceof Error ? err.message : 'Connection test failed.');
+    } finally {
+      setTesting(false);
+    }
+  };
 
   const handleCheckForUpdates = () => {
     setCheckStatus('checking');
@@ -61,7 +110,6 @@ export default function SettingsScreen() {
           <Ionicons name="arrow-back" size={22} color={Colors.onSurface} />
         </TouchableOpacity>
         <SText variant="headlineMd" style={{ fontWeight: '600' }}>{strings.settings.title}</SText>
-        {/* Language switcher in header — accessible from this screen too */}
         <TouchableOpacity onPress={toggleLanguage} style={styles.langBtn}>
           <Ionicons name="language-outline" size={16} color={Colors.primary} />
           <SText variant="labelSm" color={Colors.primary} style={{ fontWeight: '600' }}>
@@ -109,64 +157,123 @@ export default function SettingsScreen() {
               </SText>
             </TouchableOpacity>
           </View>
-          <View style={styles.cardDivider}>
-            <View style={styles.langRow}>
-              <Ionicons name="text-outline" size={18} color={Colors.onSurfaceVariant} />
-              <View style={{ flex: 1 }}>
-                <SText variant="bodySm" style={{ fontWeight: '600' }}>{LANGUAGE_LABELS[language]}</SText>
-                <SText variant="labelSm" color={Colors.onSurfaceVariant} style={{ marginTop: 2 }}>Active language</SText>
-              </View>
-            </View>
-          </View>
         </View>
 
-        {/* Model card */}
+        {/* Gemini connection card */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <View style={styles.cardHeaderLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: Colors.surfaceContainerHigh }]}>
-                <Ionicons name="hardware-chip-outline" size={20} color={Colors.onSurfaceVariant} />
+              <View style={[styles.iconCircle, { backgroundColor: Colors.primaryFixed }]}>
+                <Ionicons name="sparkles-outline" size={20} color={Colors.primary} />
               </View>
-              <View>
-                <SText variant="headlineMd" style={{ fontWeight: '500' }}>{strings.settings.model.title}</SText>
-                <SText variant="labelSm" color={Colors.onSurfaceVariant} style={{ marginTop: 2 }}>
-                  {strings.settings.model.subtitle}
-                </SText>
-              </View>
-            </View>
-            <TouchableOpacity onPress={() => router.push('/model')}>
-              <SText variant="labelMd" color={Colors.secondary} style={{ fontWeight: '600' }}>
-                {!isInstalled && record?.state !== 'downloading'
-                  ? strings.model.downloadButton
-                  : strings.settings.model.switchButton}
-              </SText>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.cardDivider}>
-            <View style={styles.modelRow}>
-              <Ionicons name="flash-outline" size={18} color={Colors.onSurfaceVariant} />
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <SText variant="bodyMd" style={{ fontWeight: '600' }}>
-                    {recommendedModel?.displayName ?? 'Gemma 3 270M'}
-                  </SText>
-                  {isActive && (
-                    <View style={styles.activeBadge}>
-                      <SText variant="labelSm" color={Colors.onPrimaryFixed} style={{ fontSize: 11, fontWeight: '600' }}>
-                        {strings.settings.model.activeBadge}
-                      </SText>
-                    </View>
-                  )}
-                </View>
+                <SText variant="headlineMd" style={{ fontWeight: '500' }}>{strings.settings.gemini.title}</SText>
                 <SText variant="labelSm" color={Colors.onSurfaceVariant} style={{ marginTop: 2 }}>
-                  {isInstalled ? `${(recommendedModel?.fileSize ?? 0) / 1e6} MB • Offline • Fast` : 'Not installed'}
+                  {strings.settings.gemini.subtitle}
                 </SText>
               </View>
             </View>
-            <View style={styles.localNote}>
-              <Ionicons name="lock-closed-outline" size={12} color={Colors.onSurfaceVariant} />
-              <SText variant="labelSm" color={Colors.onSurfaceVariant}>
-                {strings.settings.model.localNote}
+          </View>
+
+          <View style={styles.cardDivider}>
+            <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
+              {strings.settings.gemini.modeLabel}
+            </SText>
+            <View style={styles.pillRow}>
+              {CONNECTION_MODES.map((opt) => {
+                const selected = mode === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => setMode(opt.value)}
+                    style={[styles.choicePill, selected && styles.choicePillActive]}
+                  >
+                    <SText
+                      variant="labelSm"
+                      color={selected ? Colors.onPrimary : Colors.onSurfaceVariant}
+                      style={{ fontWeight: '600' }}
+                    >
+                      {opt.label}
+                    </SText>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
+              {strings.settings.gemini.modelLabel}
+            </SText>
+            <View style={styles.pillRow}>
+              {appConfig.gemini.availableModels.map((m) => {
+                const selected = model === m;
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    onPress={() => setModel(m)}
+                    style={[styles.choicePill, selected && styles.choicePillActive]}
+                  >
+                    <SText
+                      variant="labelSm"
+                      color={selected ? Colors.onPrimary : Colors.onSurfaceVariant}
+                      style={{ fontWeight: '600' }}
+                    >
+                      {m}
+                    </SText>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
+              {strings.settings.gemini.apiKeyLabel}
+            </SText>
+            <TextInput
+              value={apiKey}
+              onChangeText={setApiKey}
+              placeholder={strings.settings.gemini.apiKeyPlaceholder}
+              placeholderTextColor={Colors.outline}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.textField}
+            />
+
+            <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
+              {strings.settings.gemini.proxyUrlLabel}
+            </SText>
+            <TextInput
+              value={proxyUrl}
+              onChangeText={setProxyUrl}
+              placeholder="http://127.0.0.1:8787"
+              placeholderTextColor={Colors.outline}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.textField}
+            />
+
+            <View style={styles.buttonRow}>
+              <TouchableOpacity onPress={handleSaveGemini} style={styles.primaryBtn}>
+                <SText variant="labelMd" color={Colors.onPrimary} style={{ fontWeight: '600' }}>
+                  {savedBanner ? strings.settings.gemini.savedLabel : strings.settings.gemini.saveButton}
+                </SText>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleTestConnection} style={styles.secondaryBtn} disabled={testing}>
+                <SText variant="labelMd" color={Colors.onSurface} style={{ fontWeight: '600' }}>
+                  {testing ? strings.settings.gemini.testingLabel : strings.settings.gemini.testButton}
+                </SText>
+              </TouchableOpacity>
+            </View>
+
+            {testResult ? (
+              <SText variant="labelSm" color={Colors.primary} style={{ marginTop: 10 }}>
+                {testResult}
+              </SText>
+            ) : null}
+
+            <View style={styles.usbNote}>
+              <Ionicons name="information-circle-outline" size={14} color={Colors.onSurfaceVariant} />
+              <SText variant="labelSm" color={Colors.onSurfaceVariant} style={{ flex: 1 }}>
+                {strings.settings.gemini.note}
               </SText>
             </View>
           </View>
@@ -272,10 +379,43 @@ const styles = StyleSheet.create({
   cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 8 },
   iconCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   cardDivider: { marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.surfaceContainerHigh + '99' },
-  langRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 12, backgroundColor: Colors.surfaceContainerLow + 'B3' },
-  modelRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 12, backgroundColor: Colors.surfaceContainerLow + 'B3' },
-  activeBadge: { backgroundColor: Colors.primaryFixed, paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radii.full },
-  localNote: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  fieldLabel: { marginTop: 10, marginBottom: 6, fontWeight: '600' },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choicePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.full,
+    backgroundColor: Colors.surfaceContainerLow,
+  },
+  choicePillActive: {
+    backgroundColor: Colors.primary,
+  },
+  textField: {
+    backgroundColor: Colors.surfaceContainerLow,
+    borderRadius: Radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: Colors.onSurface,
+    fontSize: 13,
+  },
+  buttonRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  primaryBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: Radii.full,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: Radii.full,
+    backgroundColor: Colors.surfaceContainerHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  usbNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 12 },
   upToDateBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: Colors.surfaceContainerLow, borderRadius: Radii.full },
   upToDateDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.primary },
   footer: { alignItems: 'center', paddingVertical: 32, gap: 6 },

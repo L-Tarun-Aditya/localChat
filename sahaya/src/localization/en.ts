@@ -2,15 +2,15 @@
 export const en = {
   // App
   appName: '[ai]sahaya',
-  appTagline: 'Simple • Private • Attentive',
+  appTagline: 'Simple • Connected • Attentive',
 
   // Onboarding / Setup
   onboarding: {
     greeting: 'ನಮಸ್ಕಾರ',
-    subtitle: 'Setting up your assistant',
-    progressLabel: 'Ready in a moment',
-    privacyBadge: '100% On-Device Local Intelligence',
-    privacySubtext: 'Private & Offline • Tailoring quiet thoughts for you',
+    subtitle: 'Your bilingual Gemini assistant',
+    progressLabel: 'Ready to connect',
+    cloudBadge: 'Powered by Gemini (Direct or USB Proxy)',
+    cloudSubtext: 'Works over phone internet or USB-tethered through your laptop',
     startButton: 'Start chatting',
     welcomeMessage: 'Welcome in...',
   },
@@ -23,19 +23,11 @@ export const en = {
     listeningKannada: 'ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ...',
     inputPlaceholder: 'Ask in Kannada or English...',
     listeningPlaceholder: 'Listening calmly...',
-    privacyTag: '100% On-Device • Private & Local',
-    onlineTag: 'ಸ್ಥಳೀಯ ಸಹಾಯಕ (On-device offline)',
+    cloudTag: 'Gemini • Cloud or USB Laptop Proxy',
+    onlineTag: 'Gemini Assistant',
+    usbProxyTag: 'Gemini via USB Laptop Proxy',
+    directTag: 'Gemini Direct Internet',
     readyLabel: 'Ready • ಕಾಯುತ್ತಿದೆ',
-    modelSelector: {
-      title: 'Choose a model',
-      active: 'Currently active',
-      installed: 'Downloaded • Tap to use',
-      notDownloaded: 'Not downloaded',
-      downloading: 'Downloading',
-      verifying: 'Checking model',
-      switching: 'Loading model…',
-      failed: 'Could not load this model',
-    },
     chips: {
       morningWalk: 'Plan morning walk',
       newsDigest: 'Summary of news',
@@ -51,12 +43,8 @@ export const en = {
     compressPrompt: 'Conversation is getting long. Compress to free context?',
     compressConfirm: 'Compress',
     compressCancel: 'Keep as is',
-    onlineFallbackTitle: 'Search online for a better result?',
-    onlineFallbackSubtitle: 'Get a live answer from the internet',
-    keepLocal: 'Keep Local',
-    searchOnline: 'Search Online',
     streamingIndicator: 'Generating...',
-    addContext: 'Attach context note',
+    configureGemini: 'Open Settings',
   },
 
   // Conversations
@@ -101,18 +89,25 @@ export const en = {
   settings: {
     title: 'Settings',
     subtitle: 'Simple Settings',
-    subtitleSecondary: 'Calm, private, and tailored to your daily flow.',
+    subtitleSecondary: 'Configure Gemini API access or USB laptop tethering.',
     sectionPreferences: 'Preferences',
     language: {
       label: 'Language',
       current: 'English (EN)',
     },
-    model: {
-      title: 'On-Device AI Model',
-      subtitle: 'Private, offline neural engine',
-      switchButton: 'Switch',
-      activeBadge: 'Active',
-      localNote: 'All inference executes locally without cloud data transfers.',
+    gemini: {
+      title: 'Gemini Connection',
+      subtitle: 'Live cloud AI via internet or USB proxy',
+      modeLabel: 'Connection Mode',
+      modelLabel: 'Gemini Model',
+      apiKeyLabel: 'Gemini API Key (Optional override)',
+      apiKeyPlaceholder: 'Paste AIza... key (or set in .env)',
+      proxyUrlLabel: 'USB Laptop Proxy URL',
+      saveButton: 'Save',
+      savedLabel: 'Saved',
+      testButton: 'Test Connection',
+      testingLabel: 'Checking...',
+      note: 'Phone without internet? Plug in USB and run `npm run usb-proxy` in sahaya/ on your laptop.',
     },
     account: {
       title: 'Account Details',
@@ -135,31 +130,6 @@ export const en = {
     footer: 'Crafted for mindful conversations everyday.',
   },
 
-  // Model setup/management
-  model: {
-    title: 'AI Model',
-    subtitle: 'On-device intelligence',
-    notInstalled: 'No model installed',
-    notInstalledSubtext: 'Download a model to start chatting locally',
-    downloadButton: 'Download',
-    downloadingLabel: 'Downloading',
-    verifyingLabel: 'Verifying',
-    installedLabel: 'Installed',
-    activeLabel: 'Active',
-    updateAvailable: 'Update available',
-    updateButton: 'Update',
-    activateButton: 'Activate',
-    removeButton: 'Remove',
-    cancelDownload: 'Cancel',
-    retryButton: 'Retry',
-    errorLabel: 'Error',
-    storageRequired: 'Required storage',
-    storageAvailable: 'Available',
-    insufficientStorage: 'Not enough storage',
-    downloadWarning: 'This will use mobile data. Continue on Wi-Fi recommended.',
-    compatibilityWarning: 'This model may not be optimal for your device.',
-  },
-
   // Navigation
   nav: {
     chat: 'Chat',
@@ -170,14 +140,11 @@ export const en = {
   // Errors
   errors: {
     generic: 'Something went wrong. Please try again.',
-    modelDownloadFailed: 'Model download failed. Check your connection and try again.',
-    modelIncompatible: 'This model is not compatible with your device.',
-    modelInitFailed: 'Could not start the local model. Try restarting the app.',
     generationFailed: 'Could not generate a response. Please try again.',
     generationCancelled: 'Generation stopped.',
-    storageFull: 'Not enough storage space. Free up space and try again.',
     memoryFailed: 'Could not save memory. Please try again.',
-    onlineFailed: 'Online search failed. Check your connection.',
+    geminiKeyMissing: 'Gemini API key is missing. Add it in sahaya/.env or Settings.',
+    usbProxyUnreachable: 'USB proxy not reachable. Run `npm run usb-proxy` on your laptop.',
     networkUnavailable: 'No internet connection for this action.',
     retry: 'Try again',
     dismiss: 'Dismiss',
@@ -196,132 +163,4 @@ export const en = {
   },
 };
 
-export type Strings = {
-  appName: string;
-  appTagline: string;
-  onboarding: {
-    greeting: string;
-    subtitle: string;
-    progressLabel: string;
-    privacyBadge: string;
-    privacySubtext: string;
-    startButton: string;
-    welcomeMessage: string;
-  };
-  chat: {
-    heroPrimary: string;
-    heroKannada: string;
-    listeningPrimary: string;
-    listeningKannada: string;
-    inputPlaceholder: string;
-    listeningPlaceholder: string;
-    privacyTag: string;
-    onlineTag: string;
-    readyLabel: string;
-    modelSelector: {
-      title: string;
-      active: string;
-      installed: string;
-      notDownloaded: string;
-      downloading: string;
-      verifying: string;
-      switching: string;
-      failed: string;
-    };
-    chips: { morningWalk: string; newsDigest: string; coffeeTip: string };
-  };
-  activeChat: {
-    stopGeneration: string;
-    thinking: string;
-    compressContext: string;
-    compressPrompt: string;
-    compressConfirm: string;
-    compressCancel: string;
-    onlineFallbackTitle: string;
-    onlineFallbackSubtitle: string;
-    keepLocal: string;
-    searchOnline: string;
-    streamingIndicator: string;
-    addContext: string;
-  };
-  conversations: {
-    title: string;
-    empty: string;
-    emptySubtext: string;
-    deleteTitle: string;
-    deleteMessage: string;
-    deleteConfirm: string;
-    deleteCancel: string;
-    newChat: string;
-  };
-  memory: {
-    title: string;
-    titleKannada: string;
-    subtitle: string;
-    addMemory: string;
-    keepMemory: string;
-    forgetMemory: string;
-    keepConfirm: string;
-    staleTitle: string;
-    staleSubtext: string;
-    noMemories: string;
-    noMemoriesSubtext: string;
-    editMemory: string;
-    deleteMemory: string;
-    deleteTitle: string;
-    deleteMessage: string;
-    deleteConfirm: string;
-    deleteCancel: string;
-    categories: { languageTone: string; lifeAmbition: string; gentleCheckIn: string };
-  };
-  settings: {
-    title: string;
-    subtitle: string;
-    subtitleSecondary: string;
-    sectionPreferences: string;
-    language: { label: string; current: string };
-    model: { title: string; subtitle: string; switchButton: string; activeBadge: string; localNote: string };
-    account: { title: string; editButton: string; namePlaceholder: string; emailPlaceholder: string; phonePlaceholder: string; nameLabel: string; emailLabel: string; phoneLabel: string };
-    appInfo: { title: string; upToDate: string; checkNow: string; checking: string; fresh: string; lastChecked: string };
-    footer: string;
-  };
-  model: {
-    title: string;
-    subtitle: string;
-    notInstalled: string;
-    notInstalledSubtext: string;
-    downloadButton: string;
-    downloadingLabel: string;
-    verifyingLabel: string;
-    installedLabel: string;
-    activeLabel: string;
-    updateAvailable: string;
-    updateButton: string;
-    activateButton: string;
-    removeButton: string;
-    cancelDownload: string;
-    retryButton: string;
-    errorLabel: string;
-    storageRequired: string;
-    storageAvailable: string;
-    insufficientStorage: string;
-    downloadWarning: string;
-    compatibilityWarning: string;
-  };
-  nav: { chat: string; history: string; memory: string };
-  errors: {
-    generic: string;
-    modelDownloadFailed: string;
-    modelIncompatible: string;
-    modelInitFailed: string;
-    generationFailed: string;
-    generationCancelled: string;
-    storageFull: string;
-    memoryFailed: string;
-    onlineFailed: string;
-    networkUnavailable: string;
-    retry: string;
-    dismiss: string;
-  };
-  common: { loading: string; cancel: string; save: string; done: string; back: string; close: string; confirm: string; ok: string };
-};
+export type Strings = typeof en;

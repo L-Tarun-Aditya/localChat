@@ -1,7 +1,5 @@
 // appConfig.ts — Central configuration for all tunable thresholds.
-// Nothing here should be a secret.
-// Nothing here should require a native build to change.
-// Changing values here is a JS-layer change, deliverable via EAS Update.
+// Secret API keys should live in `.env` (never hardcode keys here).
 
 export const appConfig = {
   // ---------------------------------------------------------------------------
@@ -9,30 +7,18 @@ export const appConfig = {
   // ---------------------------------------------------------------------------
   context: {
     /**
-     * Context window capacity in tokens.
-     * For Gemma 3 270M loaded with n_ctx=4096 in llama.rn.
-     * This is the application-level threshold — NOT the model's maximum.
-     * The application reserves headroom for:
-     *   - system prompt (~200 tokens)
-     *   - retrieved memory context (~300 tokens)
-     *   - current user message (~100 tokens)
-     *   - generated response (~512 tokens)
-     * So the usable conversation history budget is ~4096 - 1112 ≈ 2984 tokens.
-     * We set maxTokenCapacity to the full n_ctx so context tracking is accurate,
-     * and compressionThresholdFraction determines when to surface the compression action.
+     * Application-level conversation context budget in tokens before offering
+     * optional history compression in the chat UI.
      */
-    maxTokenCapacity: 4096,
+    maxTokenCapacity: 16384,
 
     /**
      * Compression is surfaced to the user when token usage exceeds this fraction.
-     * 0.70 leaves headroom for system prompt + memories + response within 4096.
      */
     compressionThresholdFraction: 0.70,
 
     /**
-     * Character-to-token approximation when the runtime doesn't expose exact counts.
-     * Gemma 3 uses a SentencePiece tokenizer; ~3.5–4 chars/token for English,
-     * slightly different for Kannada. 4 is a safe conservative estimate.
+     * Character-to-token approximation for English and Kannada text.
      */
     charsPerTokenApproximation: 4,
   },
@@ -51,8 +37,7 @@ export const appConfig = {
      *  and surfaced to the user for review. */
     staleDaysThreshold: 60,
 
-    /** Maximum number of candidate memories returned to the inference
-     *  provider per request. Keeps the context compact. */
+    /** Maximum number of candidate memories returned per request. */
     maxRetrievedMemories: 8,
 
     /** Maximum character length of the compact memory context block
@@ -61,34 +46,35 @@ export const appConfig = {
   },
 
   // ---------------------------------------------------------------------------
-  // Model download / management
+  // Gemini API & USB laptop proxy
   // ---------------------------------------------------------------------------
-  model: {
-    /** Minimum free storage bytes required before starting a download.
-     *  This is a safety margin on top of the model's own requiredStorage. */
-    minimumStorageSafetyMarginBytes: 500 * 1024 * 1024, // 500 MB
+  gemini: {
+    /** Default Gemini model when none is configured in .env or Settings. */
+    defaultModel: 'gemini-2.5-flash',
 
-    /** Maximum number of download retry attempts before surfacing an error. */
-    maxDownloadRetries: 3,
+    /** Available models for quick switching in Settings. */
+    availableModels: [
+      'gemini-2.5-flash',
+      'gemini-2.5-pro',
+      'gemini-2.0-flash',
+    ] as const,
 
-    /** Delay in milliseconds between retry attempts. */
-    downloadRetryDelayMs: 2000,
-  },
+    /** Default laptop USB proxy URL reached via `adb reverse tcp:8787 tcp:8787`. */
+    defaultProxyUrl: 'http://127.0.0.1:8787',
 
-  // ---------------------------------------------------------------------------
-  // Online fallback
-  // ---------------------------------------------------------------------------
-  online: {
-    /** Request timeout in milliseconds for the online provider. */
-    requestTimeoutMs: 30_000,
+    /** Official Google Gemini REST API base URL for direct internet mode. */
+    apiBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
 
-    /** The Sarvam V1 model identifier. Do not change to V2 without a full
-     *  review — V2 is beta as of this implementation. */
-    sarvamModel: 'sarvam-105b',
+    /** Health check timeout when probing the USB laptop proxy in auto mode. */
+    proxyProbeTimeoutMs: 800,
 
-    /** The Sarvam V1 endpoint path. The base URL comes from the server proxy,
-     *  never from the client bundle. */
-    sarvamEndpointPath: '/v1/chat/completions',
+    /** Request timeout in milliseconds for Gemini requests. */
+    requestTimeoutMs: 60_000,
+
+    /** Bilingual system instruction sent to Gemini. */
+    systemInstruction:
+      'You are [ai]sahaya, a warm, concise, and helpful assistant fluent in English and Kannada. ' +
+      'Respond naturally in the language the user uses (Kannada or English), and keep answers clear and practical.',
   },
 
   // ---------------------------------------------------------------------------
@@ -97,20 +83,12 @@ export const appConfig = {
   storage: {
     /** SQLite database filename for conversations and memories. */
     databaseName: 'sahaya.db',
-
-    /** Subdirectory within the app's document directory where model files live. */
-    modelDirectory: 'models',
-
-    /** Subdirectory for in-progress downloads (cleaned up after install). */
-    downloadTempDirectory: 'downloads_temp',
   },
 
   // ---------------------------------------------------------------------------
   // UI
   // ---------------------------------------------------------------------------
   ui: {
-    /** Show the in-chat model picker for side-by-side local model experiments. */
-    chatModelSelectorEnabled: true,
     /** Debounce delay in ms for the context compression check after each message. */
     compressionCheckDebounceMs: 300,
 

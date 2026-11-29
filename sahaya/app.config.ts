@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       NSMicrophoneUsageDescription:
         'Sahaya uses the microphone for voice input so you can speak your questions naturally.',
       NSLocalNetworkUsageDescription:
-        'Sahaya may access the local network to communicate with a locally running model server.',
+        'Sahaya may connect to a USB/local proxy on your laptop to reach Gemini.',
     },
   },
   android: {
@@ -38,8 +38,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.sahaya.app',
     permissions: [
       'RECORD_AUDIO',
-      'READ_EXTERNAL_STORAGE',
-      'WRITE_EXTERNAL_STORAGE',
       'INTERNET',
       'ACCESS_NETWORK_STATE',
     ],
@@ -60,27 +58,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-sqlite',
-    // llama.rn — llama.cpp native inference runtime
-    // enableOpenCL: enables GPU acceleration on supported Android devices
-    // forceCxx20: required for llama.cpp C++20 features
-    [
-      'llama.rn',
-      {
-        enableEntitlements: true,
-        entitlementsProfile: 'production',
-        forceCxx20: true,
-        enableOpenCL: true,
-      },
-    ],
-    // expo-build-properties for llama.rn iOS/Android build config
     [
       'expo-build-properties',
       {
         android: {
-          // Required for llama.rn native libs
-          packagingOptions: {
-            pickFirst: ['**/libc++_shared.so'],
-          },
+          // Allow http://127.0.0.1:8787 over ADB USB reverse tunnel
+          usesCleartextTraffic: true,
         },
         ios: {
           deploymentTarget: '16.4',
@@ -92,9 +75,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     typedRoutes: true,
   },
   extra: {
-    // Non-secret runtime config. Never put API keys here.
-    // The Sarvam API key must live server-side behind a proxy.
-    onlineProviderProxyUrl: process.env.ONLINE_PROVIDER_PROXY_URL ?? '',
+    geminiProxyUrl: process.env.EXPO_PUBLIC_GEMINI_PROXY_URL ?? 'http://127.0.0.1:8787',
+    geminiModel: process.env.EXPO_PUBLIC_GEMINI_MODEL ?? 'gemini-2.5-flash',
+    geminiMode: process.env.EXPO_PUBLIC_GEMINI_MODE ?? 'auto',
     easProjectId: process.env.EAS_PROJECT_ID ?? '',
     eas: {
       projectId: 'd2f891bd-2e6a-4c6e-92f8-5c1d3938d1a0',

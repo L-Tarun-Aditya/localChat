@@ -44,6 +44,7 @@ yarn-error.*
 .env
 .env.local
 .env.*
+!.env.example
 google-service-account.json
 *.secret
 

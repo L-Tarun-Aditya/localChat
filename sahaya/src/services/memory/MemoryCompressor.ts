@@ -1,7 +1,7 @@
 // MemoryCompressor — extracts candidate memories from a conversation.
 // Accepts a set of messages and returns structured memory candidates.
 // The compressor is replaceable: a model-backed version would pass the
-// conversation to Gemma or a lightweight classifier.
+// conversation to Gemini or a lightweight classifier.
 
 import type { Message, Memory, MemoryType } from '../../types';
 import type { IMemoryClassifier } from './MemoryClassifier';

@@ -28,7 +28,9 @@
       "expo-splash-screen"
     ],
     "extra": {
-      "onlineProviderProxyUrl": "",
+      "geminiProxyUrl": "http://127.0.0.1:8787",
+      "geminiModel": "gemini-2.5-flash",
+      "geminiMode": "auto",
       "easProjectId": "",
       "router": {},
       "eas": {

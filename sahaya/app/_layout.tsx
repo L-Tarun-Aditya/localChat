@@ -40,7 +40,6 @@ export default function RootLayout() {
           <Stack.Screen name="conversations/index" />
           <Stack.Screen name="memory/index" />
           <Stack.Screen name="settings/index" />
-          <Stack.Screen name="model/index" />
         </Stack>
       </LocalizationProvider>
     </SafeAreaProvider>
