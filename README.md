@@ -18,10 +18,10 @@ You need the following software on a new computer:
 
 1. **Git** — [install Git](https://git-scm.com/downloads) to download the project source.
 2. **Node.js and npm** — install Node.js from [nodejs.org](https://nodejs.org/en/download/). Use Node.js 22.13 or newer in the 22.x line, or Node.js 24.3 or newer. npm is included with Node.js. The project uses a lockfile, so install packages with `npm ci`.
-3. **Android Studio** — [install Android Studio](https://developer.android.com/studio) to compile and install the Android app locally. During setup, install the Android SDK, Android SDK Platform-Tools, and an Android emulator image, or prepare a physical Android phone with USB debugging enabled. Expo's [Android environment setup guide](https://docs.expo.dev/get-started/set-up-your-environment/?platform=android) has the installation steps.
-4. **Java Development Kit (JDK)** — React Native recommends [JDK 17](https://reactnative.dev/docs/set-up-your-environment#jdk). Android Studio's bundled runtime is usually sufficient; if Gradle cannot find Java, configure `JAVA_HOME` to point to that JDK.
+3. **An Expo account** — EAS uses this account to build the Android app in Expo's cloud.
+4. **An Android phone** — used to install and test the cloud-built APK. Android Studio is optional and is only needed if you want to use an Android emulator. The laptop does not need Android Studio, Android SDK, or a JDK to build through EAS.
 
-The app uses `llama.rn`, a native library. It cannot run in Expo Go; it needs an Android development build or a standalone APK. An iOS build requires macOS and Xcode.
+The app uses `llama.rn`, a native library. It cannot run in Expo Go; it needs an Android development build or a standalone APK. EAS compiles those builds in Expo's cloud. An iOS build requires macOS and Xcode only if you later choose to build for iOS.
 
 ## Get the source
 
@@ -61,60 +61,36 @@ npm ci
 
 Do not use Expo Go for this app. The native `llama.rn` runtime must be compiled into the app.
 
-## Build and run on Android
+## Build the Android development app in Expo's cloud
 
-### With an Android emulator
+EAS compiles the native Android app on Expo's build servers. The laptop is used to run commands and, during development, the Metro JavaScript server. The phone is used to install and test the compiled app. Neither the laptop nor the phone compiles the native app.
 
-1. Open Android Studio and create or start an Android emulator.
-2. From `sahaya/`, build the native app, install it on the running emulator, and start the Metro development server:
+From `sahaya/`, sign in to Expo and request a development build:
 
-   ```bash
-   npx expo run:android
-   ```
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build --platform android --profile development
+```
 
-The first build can take several minutes because Gradle downloads and compiles native dependencies. Keep the development server running while using this development build.
+When the cloud build finishes, open the build link on the Android phone and install the APK. Android may ask you to allow installation from that source. The `development` profile creates an app with Expo's development client included.
 
-### With a physical Android phone
-
-1. Enable **Developer options** and **USB debugging** on the phone.
-2. Connect it to the computer with a USB cable and approve the debugging prompt on the phone.
-3. Check that Android can see the device:
-
-   ```bash
-   adb devices
-   ```
-
-4. From `sahaya/`, run:
-
-   ```bash
-   npx expo run:android
-   ```
-
-For wireless development, connect the phone and computer to the same Wi-Fi network. The phone must be able to reach the computer running Metro.
-
-After the first native build, you can start Metro separately with:
+To serve the JavaScript app from the laptop during development, keep the phone and laptop on the same Wi-Fi network. Start Metro from `sahaya/`:
 
 ```bash
 npx expo start --dev-client
 ```
 
-Open the installed Sahaya development app to connect to Metro. This development workflow needs the computer and Metro connection. It is not the offline standalone-app workflow.
+Open Sahaya's development menu on the phone and connect to the laptop's Metro server. This connection serves JavaScript while you develop; it does not compile the Android app. You can also install and test the cloud-built development APK on an Android emulator, if one is available.
 
-## Build an APK that does not need Metro
+## Build a standalone APK in Expo's cloud
 
-To install and run the app without a computer or Metro server, build a standalone APK. This repository has an EAS `preview` profile configured to produce an Android APK.
+For a version that does not need Metro or a laptop while running, ask EAS to create a standalone APK with the `preview` profile:
 
-1. Create or sign in to an Expo account.
-2. From `sahaya/`, log in and start the preview build:
+```bash
+npx eas-cli@latest build --platform android --profile preview
+```
 
-   ```bash
-   npx eas-cli@latest login
-   npx eas-cli@latest build --platform android --profile preview
-   ```
-
-3. When EAS finishes, download the APK from the build page and install it on the phone. Android may ask you to allow installation from that source.
-
-The initial native build requires an internet connection. After installing the APK, download a model to the phone while online. Once the model is installed, local chat does not need Metro or internet access.
+When EAS finishes, open the build link on the phone and install the APK. The phone needs an internet connection to download a model the first time. After a model is installed, local chat can run without Metro or internet access.
 
 ## Download and switch local models
 
@@ -154,14 +130,14 @@ The model file is stored on the phone and is not included in the source checkout
 
 ### The phone cannot connect to Metro
 
-For development, keep Metro running and put the phone and computer on the same network. Some networks block devices from connecting to each other. A standalone APK built with the `preview` profile does not use Metro.
+For development, keep Metro running on the laptop and put the phone and laptop on the same network. Some networks block devices from connecting to each other. A standalone APK built with EAS's `preview` profile does not use Metro.
 
 ### A native dependency changed
 
-Rebuild the development app after changes to native dependencies or native Expo configuration:
+Request a new EAS development build after changes to native dependencies or native Expo configuration:
 
 ```bash
-npx expo run:android
+npx eas-cli@latest build --platform android --profile development
 ```
 
 ## Privacy and network behavior
