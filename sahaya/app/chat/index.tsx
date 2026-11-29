@@ -261,7 +261,7 @@ export default function ChatScreen() {
         {/* Header */}
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <View style={styles.headerLeft}>
-            <SText variant="headlineMd" style={{ fontWeight: '600' }}>[ai]sahaya</SText>
+            <SText variant="headlineMd" style={{ fontWeight: '600' }}>localchat</SText>
           </View>
           <View style={styles.headerRight}>
             {__DEV__ && (

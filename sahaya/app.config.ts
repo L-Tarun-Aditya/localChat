@@ -2,13 +2,13 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: '[ai]sahaya',
+  name: 'localchat',
   slug: 'sahaya',
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
-  scheme: 'sahaya',
+  scheme: 'localchat',
   // Runtime version strategy: fingerprint so native changes
   // automatically trigger a new build boundary while JS-only
   // changes remain deliverable via EAS Update.
@@ -22,12 +22,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   assetBundlePatterns: ['**/*'],
   ios: {
     supportsTablet: false,
-    bundleIdentifier: 'com.sahaya.app',
+    bundleIdentifier: 'com.localchat.app',
     infoPlist: {
       NSMicrophoneUsageDescription:
-        'Sahaya uses the microphone for voice input so you can speak your questions naturally.',
+        'localchat uses the microphone for voice input so you can speak your questions naturally.',
       NSLocalNetworkUsageDescription:
-        'Sahaya may connect to a USB/local proxy on your laptop to reach Gemini.',
+        'localchat may connect to a USB/local proxy on your laptop to reach Gemini.',
     },
   },
   android: {
@@ -35,7 +35,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundColor: '#fdf8f6',
     },
-    package: 'com.sahaya.app',
+    package: 'com.localchat.app',
     permissions: [
       'RECORD_AUDIO',
       'INTERNET',

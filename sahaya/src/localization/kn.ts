@@ -2,7 +2,7 @@
 import type { Strings } from './en';
 
 export const kn: Strings = {
-  appName: '[ai]ಸಹಾಯ',
+  appName: 'localchat',
   appTagline: 'ಸರಳ • ಸಂಪರ್ಕಿತ • ಗಮನಹರಿಸುವ',
 
   onboarding: {

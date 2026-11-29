@@ -104,7 +104,7 @@ export default function MemoryScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={Colors.onSurface} />
         </TouchableOpacity>
-        <SText variant="headlineMd" style={{ fontWeight: '600' }}>[ai]sahaya</SText>
+        <SText variant="headlineMd" style={{ fontWeight: '600' }}>localchat</SText>
         <LanguageSwitcher />
       </View>
 

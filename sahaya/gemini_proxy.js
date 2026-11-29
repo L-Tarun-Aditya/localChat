@@ -33,7 +33,7 @@ const DEFAULT_MODEL =
   'gemini-2.5-flash';
 
 const SYSTEM_INSTRUCTION =
-  'You are [ai]sahaya, a warm, concise, and helpful assistant fluent in English and Kannada. ' +
+  'You are localchat, a warm, concise, and helpful assistant fluent in English and Kannada. ' +
   'Respond naturally in the language the user uses (Kannada or English), and keep answers clear and practical.';
 
 function getApiKey(overrideKey) {

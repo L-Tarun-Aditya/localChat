@@ -1,7 +1,7 @@
 // English localization strings
 export const en = {
   // App
-  appName: '[ai]sahaya',
+  appName: 'localchat',
   appTagline: 'Simple • Connected • Attentive',
 
   // Onboarding / Setup
