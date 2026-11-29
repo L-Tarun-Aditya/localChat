@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "sahaya",
+    "slug": "sahaya",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-font",
+      "expo-splash-screen"
+    ],
+    "extra": {
+      "onlineProviderProxyUrl": "",
+      "easProjectId": "",
+      "router": {},
+      "eas": {
+        "projectId": "d2f891bd-2e6a-4c6e-92f8-5c1d3938d1a0"
+      }
+    }
+  }
+}
