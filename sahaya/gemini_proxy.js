@@ -27,10 +27,26 @@ function loadEnvFile(filePath) {
 loadEnvFile(path.join(__dirname, '.env'));
 
 const PORT = Number(process.env.GEMINI_PROXY_PORT || 8787);
-const DEFAULT_MODEL =
+const DEPRECATED_MODEL_REMAP = {
+  'gemini-2.5-flash': 'gemini-3-flash-preview',
+  'gemini-2.0-flash': 'gemini-3-flash-preview',
+  'gemini-2.5-pro': 'gemini-3-flash-preview',
+  'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
+};
+
+function resolveModel(rawModel) {
+  const cleaned = String(rawModel || '')
+    .trim()
+    .replace(/^models\//, '');
+  if (!cleaned) return 'gemini-3-flash-preview';
+  return DEPRECATED_MODEL_REMAP[cleaned] || cleaned;
+}
+
+const DEFAULT_MODEL = resolveModel(
   process.env.GEMINI_MODEL ||
-  process.env.EXPO_PUBLIC_GEMINI_MODEL ||
-  'gemini-2.5-flash';
+    process.env.EXPO_PUBLIC_GEMINI_MODEL ||
+    'gemini-3-flash-preview',
+);
 
 const SYSTEM_INSTRUCTION =
   'You are localchat, a warm, concise, and helpful assistant fluent in English and Kannada. ' +
@@ -133,7 +149,7 @@ async function handleChat(req, res) {
   }
 
   const model = (typeof body.model === 'string' && body.model.trim()) || DEFAULT_MODEL;
-  const cleanModel = model.replace(/^models\//, '');
+  const cleanModel = resolveModel(model);
   const stream = body.stream !== false;
   const payload = buildGeminiPayload(body.messages, {
     temperature: body.temperature,

@@ -18,13 +18,6 @@ import { useLocalization } from '../../src/state/LocalizationContext';
 import { LANGUAGE_LABELS, type SupportedLanguage } from '../../src/localization';
 import { geminiConfigStore } from '../../src/services/gemini/GeminiConfigStore';
 import { geminiProvider } from '../../src/services/gemini/GeminiProvider';
-import type { GeminiConnectionMode } from '../../src/types';
-
-const CONNECTION_MODES: Array<{ value: GeminiConnectionMode; label: string }> = [
-  { value: 'auto', label: 'Auto (USB -> Direct)' },
-  { value: 'usb-proxy', label: 'USB Laptop Proxy' },
-  { value: 'direct', label: 'Direct Internet' },
-];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -32,29 +25,21 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [checkStatus, setCheckStatus] = useState<'idle' | 'checking' | 'done'>('idle');
 
-  const [apiKey, setApiKey] = useState('');
-  const [model, setModel] = useState<string>(appConfig.gemini.defaultModel);
   const [proxyUrl, setProxyUrl] = useState<string>(appConfig.gemini.defaultProxyUrl);
-  const [mode, setMode] = useState<GeminiConnectionMode>('auto');
   const [savedBanner, setSavedBanner] = useState(false);
   const [testResult, setTestResult] = useState<string>('');
   const [testing, setTesting] = useState(false);
 
   useEffect(() => {
     geminiConfigStore.load().then((cfg) => {
-      setApiKey(cfg.apiKey);
-      setModel(cfg.model);
       setProxyUrl(cfg.proxyUrl);
-      setMode(cfg.mode);
     });
   }, []);
 
-  const handleSaveGemini = async () => {
+  const handleSaveConnection = async () => {
     await geminiConfigStore.save({
-      apiKey,
-      model,
       proxyUrl,
-      mode,
+      mode: 'usb-proxy',
     });
     setSavedBanner(true);
     setTimeout(() => setSavedBanner(false), 2000);
@@ -64,23 +49,16 @@ export default function SettingsScreen() {
     setTesting(true);
     setTestResult('');
     try {
-      await geminiConfigStore.save({ apiKey, model, proxyUrl, mode });
+      await geminiConfigStore.save({ proxyUrl, mode: 'usb-proxy' });
       const res = await geminiProvider.testConnection();
       if (res.effectiveTransport === 'usb-proxy') {
-        const keyNote = res.proxy.hasApiKey
-          ? 'laptop .env key ready'
-          : 'using phone key override';
-        setTestResult(`Connected via USB Laptop Proxy (${keyNote}).`);
-      } else if (res.effectiveTransport === 'direct') {
-        setTestResult('Direct Gemini API key configured (uses phone internet).');
-      } else if (!res.proxy.reachable && mode === 'usb-proxy') {
         setTestResult(
-          `USB proxy unreachable at ${proxyUrl}. Run \`npm run usb-proxy\` on laptop.`,
+          res.proxy.hasApiKey
+            ? 'Connected and ready.'
+            : 'Connected to laptop, but API key is missing in .env.',
         );
       } else {
-        setTestResult(
-          'Not ready: paste GEMINI_API_KEY in sahaya/.env (for USB proxy) or enter key above.',
-        );
+        setTestResult(`Could not connect to ${proxyUrl}.`);
       }
     } catch (err) {
       setTestResult(err instanceof Error ? err.message : 'Connection test failed.');
@@ -159,12 +137,12 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Gemini connection card */}
+        {/* USB connection card */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.iconCircle, { backgroundColor: Colors.primaryFixed }]}>
-                <Ionicons name="sparkles-outline" size={20} color={Colors.primary} />
+                <Ionicons name="link-outline" size={20} color={Colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <SText variant="headlineMd" style={{ fontWeight: '500' }}>{strings.settings.gemini.title}</SText>
@@ -176,68 +154,6 @@ export default function SettingsScreen() {
           </View>
 
           <View style={styles.cardDivider}>
-            <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
-              {strings.settings.gemini.modeLabel}
-            </SText>
-            <View style={styles.pillRow}>
-              {CONNECTION_MODES.map((opt) => {
-                const selected = mode === opt.value;
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    onPress={() => setMode(opt.value)}
-                    style={[styles.choicePill, selected && styles.choicePillActive]}
-                  >
-                    <SText
-                      variant="labelSm"
-                      color={selected ? Colors.onPrimary : Colors.onSurfaceVariant}
-                      style={{ fontWeight: '600' }}
-                    >
-                      {opt.label}
-                    </SText>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
-              {strings.settings.gemini.modelLabel}
-            </SText>
-            <View style={styles.pillRow}>
-              {appConfig.gemini.availableModels.map((m) => {
-                const selected = model === m;
-                return (
-                  <TouchableOpacity
-                    key={m}
-                    onPress={() => setModel(m)}
-                    style={[styles.choicePill, selected && styles.choicePillActive]}
-                  >
-                    <SText
-                      variant="labelSm"
-                      color={selected ? Colors.onPrimary : Colors.onSurfaceVariant}
-                      style={{ fontWeight: '600' }}
-                    >
-                      {m}
-                    </SText>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
-              {strings.settings.gemini.apiKeyLabel}
-            </SText>
-            <TextInput
-              value={apiKey}
-              onChangeText={setApiKey}
-              placeholder={strings.settings.gemini.apiKeyPlaceholder}
-              placeholderTextColor={Colors.outline}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.textField}
-            />
-
             <SText variant="labelSm" color={Colors.onSurfaceVariant} style={styles.fieldLabel}>
               {strings.settings.gemini.proxyUrlLabel}
             </SText>
@@ -252,7 +168,7 @@ export default function SettingsScreen() {
             />
 
             <View style={styles.buttonRow}>
-              <TouchableOpacity onPress={handleSaveGemini} style={styles.primaryBtn}>
+              <TouchableOpacity onPress={handleSaveConnection} style={styles.primaryBtn}>
                 <SText variant="labelMd" color={Colors.onPrimary} style={{ fontWeight: '600' }}>
                   {savedBanner ? strings.settings.gemini.savedLabel : strings.settings.gemini.saveButton}
                 </SText>
@@ -269,13 +185,6 @@ export default function SettingsScreen() {
                 {testResult}
               </SText>
             ) : null}
-
-            <View style={styles.usbNote}>
-              <Ionicons name="information-circle-outline" size={14} color={Colors.onSurfaceVariant} />
-              <SText variant="labelSm" color={Colors.onSurfaceVariant} style={{ flex: 1 }}>
-                {strings.settings.gemini.note}
-              </SText>
-            </View>
           </View>
         </View>
 

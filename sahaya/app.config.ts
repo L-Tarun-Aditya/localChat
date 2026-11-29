@@ -76,8 +76,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     geminiProxyUrl: process.env.EXPO_PUBLIC_GEMINI_PROXY_URL ?? 'http://127.0.0.1:8787',
-    geminiModel: process.env.EXPO_PUBLIC_GEMINI_MODEL ?? 'gemini-2.5-flash',
-    geminiMode: process.env.EXPO_PUBLIC_GEMINI_MODE ?? 'auto',
+    geminiModel: process.env.EXPO_PUBLIC_GEMINI_MODEL ?? 'gemini-3-flash-preview',
+    geminiMode: process.env.EXPO_PUBLIC_GEMINI_MODE ?? 'usb-proxy',
     easProjectId: process.env.EAS_PROJECT_ID ?? '',
     eas: {
       projectId: 'd2f891bd-2e6a-4c6e-92f8-5c1d3938d1a0',

@@ -9,10 +9,11 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radii, Shadows } from '../../src/config/theme';
+import { appConfig } from '../../src/config/appConfig';
 import { SText } from '../../src/components/SText';
 import {
   FloatingInput,
@@ -25,11 +26,11 @@ import { useLocalization } from '../../src/state/LocalizationContext';
 import { conversationRepository } from '../../src/repositories/ConversationRepository';
 import { memoryRepository } from '../../src/repositories/MemoryRepository';
 import { geminiProvider } from '../../src/services/gemini/GeminiProvider';
-import { geminiConfigStore } from '../../src/services/gemini/GeminiConfigStore';
 import { GenerationController } from '../../src/services/inference/GenerationController';
 import { MemoryRetriever } from '../../src/services/memory/MemoryRetriever';
 import { memoryClassifier } from '../../src/services/memory/MemoryClassifier';
 import { contextManager } from '../../src/services/context/ContextManager';
+import { isAppError } from '../../src/utils/errors';
 import type { GeminiTransport, Message } from '../../src/types';
 
 const generationController = new GenerationController();
@@ -50,28 +51,7 @@ export default function ChatScreen() {
   const [conversationId, setConversationId] = useState<string | null>(routeConvId || null);
   const [compressionRecommended, setCompressionRecommended] = useState(false);
   const [dbReady, setDbReady] = useState(false);
-  const [activeTransport, setActiveTransport] = useState<GeminiTransport | null>(null);
-  const [activeModel, setActiveModel] = useState<string>('gemini-2.5-flash');
-  const [needsSetup, setNeedsSetup] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
-
-  const refreshConnection = useCallback(async () => {
-    try {
-      const cfg = await geminiConfigStore.load();
-      setActiveModel(cfg.model);
-      const status = await geminiProvider.testConnection();
-      setActiveTransport(status.effectiveTransport);
-      setNeedsSetup(status.effectiveTransport === null);
-    } catch {
-      setNeedsSetup(true);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      refreshConnection();
-    }, [refreshConnection]),
-  );
 
   // Initialize repositories and load existing conversation if navigated from history
   useEffect(() => {
@@ -175,10 +155,6 @@ export default function ChatScreen() {
       }
 
       generationController.complete();
-      if (usedTransport) {
-        setActiveTransport(usedTransport);
-        setNeedsSetup(false);
-      }
 
       if (__DEV__ && Constants.expoConfig?.hostUri) {
         const laptopIp = Constants.expoConfig.hostUri.split(':')[0];
@@ -198,7 +174,7 @@ export default function ChatScreen() {
           metadata: {
             provider: 'gemini',
             transport: usedTransport ?? geminiProvider.getLastTransport() ?? undefined,
-            model: activeModel,
+            model: appConfig.gemini.defaultModel,
             streamed: true,
           },
         };
@@ -213,9 +189,9 @@ export default function ChatScreen() {
     } catch (err: unknown) {
       generationController.complete();
       setStreamingContent('');
-      const msg = err instanceof Error ? err.message : strings.errors.generationFailed;
-      if (!msg.toLowerCase().includes('cancel')) {
-        setErrorMessage(msg);
+      const rawMsg = isAppError(err) ? err.message : err instanceof Error ? err.message : '';
+      if (!rawMsg.toLowerCase().includes('cancel')) {
+        setErrorMessage(strings.errors.generationFailed);
       }
     } finally {
       setPhase('idle');
@@ -244,12 +220,6 @@ export default function ChatScreen() {
   };
 
   const isIdle = messages.length === 0 && !streamingContent;
-  const transportLabel =
-    activeTransport === 'usb-proxy'
-      ? strings.chat.usbProxyTag
-      : activeTransport === 'direct'
-        ? strings.chat.directTag
-        : strings.chat.cloudTag;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -291,22 +261,6 @@ export default function ChatScreen() {
         >
           {isIdle ? (
             <View style={styles.idleCenter}>
-              {/* Transport status tag */}
-              <TouchableOpacity
-                onPress={() => router.push('/settings')}
-                style={styles.cloudTag}
-                activeOpacity={0.8}
-              >
-                <Ionicons
-                  name={activeTransport === 'usb-proxy' ? 'hardware-chip-outline' : 'sparkles-outline'}
-                  size={13}
-                  color={Colors.primary}
-                />
-                <SText variant="labelSm" color={Colors.primary}>
-                  {transportLabel} • {activeModel}
-                </SText>
-              </TouchableOpacity>
-
               {/* Hero question */}
               <View style={styles.heroSection}>
                 <SText variant="headlineLgMobile" style={{ textAlign: 'center', fontWeight: '600' }}>
@@ -317,30 +271,12 @@ export default function ChatScreen() {
                 </SText>
               </View>
 
-              {/* Waveform or setup notice */}
+              {/* Waveform */}
               <View style={styles.waveDivider}>
-                {needsSetup ? (
-                  <View style={styles.setupCard}>
-                    <SText variant="bodySm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center', marginBottom: 10 }}>
-                      {strings.errors.geminiKeyMissing}
-                    </SText>
-                    <TouchableOpacity
-                      onPress={() => router.push('/settings')}
-                      style={styles.setupButton}
-                    >
-                      <SText variant="labelMd" color={Colors.onPrimary}>
-                        {strings.activeChat.configureGemini}
-                      </SText>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <>
-                    <WaveformAnimation style={{ marginVertical: 16 }} />
-                    <SText variant="labelSm" color={Colors.onSurfaceVariant + '99'} style={{ textAlign: 'center', marginBottom: 16 }}>
-                      {strings.chat.readyLabel}
-                    </SText>
-                  </>
-                )}
+                <WaveformAnimation style={{ marginVertical: 16 }} />
+                <SText variant="labelSm" color={Colors.onSurfaceVariant + '99'} style={{ textAlign: 'center', marginBottom: 16 }}>
+                  {strings.chat.readyLabel}
+                </SText>
               </View>
 
               {/* Prompt chips */}
@@ -363,13 +299,6 @@ export default function ChatScreen() {
             </View>
           ) : (
             <View style={styles.messageList}>
-              <View style={styles.onlineIndicator}>
-                <View style={styles.pulseDot} />
-                <SText variant="labelSm" color={Colors.onSurfaceVariant}>
-                  {transportLabel}
-                </SText>
-              </View>
-
               {messages.map((msg) => (
                 <MessageBubble key={msg.id} message={msg} />
               ))}
@@ -392,14 +321,6 @@ export default function ChatScreen() {
               {errorMessage ? (
                 <View style={styles.errorCard}>
                   <SText variant="bodySm" color={Colors.error}>{errorMessage}</SText>
-                  <TouchableOpacity
-                    onPress={() => router.push('/settings')}
-                    style={{ marginTop: 8, alignSelf: 'flex-start' }}
-                  >
-                    <SText variant="labelSm" color={Colors.primary} style={{ fontWeight: '600' }}>
-                      {strings.activeChat.configureGemini}
-                    </SText>
-                  </TouchableOpacity>
                 </View>
               ) : null}
 

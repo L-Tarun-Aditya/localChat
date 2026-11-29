@@ -95,7 +95,7 @@ export default function OnboardingScreen() {
               color={Colors.onSurfaceVariant}
               style={{ textTransform: 'uppercase', letterSpacing: 2 }}
             >
-              gemini live
+              localchat
             </SText>
           </View>
         </View>

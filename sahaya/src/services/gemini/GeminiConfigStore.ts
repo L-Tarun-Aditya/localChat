@@ -33,7 +33,7 @@ function normalizeMode(raw: string): GeminiConnectionMode {
   if (raw === 'usb-proxy' || raw === 'direct' || raw === 'auto') {
     return raw;
   }
-  return 'auto';
+  return 'usb-proxy';
 }
 
 export class GeminiConfigStore {
@@ -50,7 +50,7 @@ export class GeminiConfigStore {
     const mode = normalizeMode(
       readEnv('EXPO_PUBLIC_GEMINI_MODE') ||
         readExtra('geminiMode') ||
-        'auto',
+        'usb-proxy',
     );
 
     return { apiKey, model, proxyUrl, mode };

@@ -50,13 +50,12 @@ export const appConfig = {
   // ---------------------------------------------------------------------------
   gemini: {
     /** Default Gemini model when none is configured in .env or Settings. */
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3-flash-preview',
 
-    /** Available models for quick switching in Settings. */
+    /** Available models for internal configuration. */
     availableModels: [
-      'gemini-2.5-flash',
-      'gemini-2.5-pro',
-      'gemini-2.0-flash',
+      'gemini-3-flash-preview',
+      'gemini-3.5-flash-lite',
     ] as const,
 
     /** Default laptop USB proxy URL reached via `adb reverse tcp:8787 tcp:8787`. */
