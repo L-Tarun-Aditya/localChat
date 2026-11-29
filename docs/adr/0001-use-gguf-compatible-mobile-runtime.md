@@ -1,0 +1,3 @@
+# Use a GGUF-compatible mobile runtime for model experiments
+
+For the phone demo, model experiments will use the existing `llama.rn`/llama.cpp runtime and GGUF model files. The app will pass a shared role-and-content conversation to the runtime while keeping chat-template overrides and generation settings with each model candidate; this supports trying Gemma, Qwen, and Sarvam-derived instruction-tuned models without changing the chat flow. A candidate must be compatible with this runtime, and raw Sarvam-1 is excluded from the chat candidates because Sarvam describes it as a base text-completion model rather than an instruction-tuned chat model. Only one model needs to be installed at a time, with a way to remove it before downloading another.
