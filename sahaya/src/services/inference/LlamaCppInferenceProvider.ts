@@ -312,6 +312,10 @@ export class LlamaCppInferenceProvider implements LocalInferenceProvider {
         repeat_penalty: cfg.repetitionPenalty,
         presence_penalty: cfg.presencePenalty,
         stop: cfg.stopTokens,
+        enable_thinking:
+          typeof cfg.chatTemplateKwargs?.enable_thinking === 'boolean'
+            ? cfg.chatTemplateKwargs.enable_thinking
+            : undefined,
         chat_template_kwargs: cfg.chatTemplateKwargs,
       };
     }

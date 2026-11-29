@@ -99,8 +99,8 @@ The app currently has these code-configured GGUF model candidates:
 | Model | Approximate download size |
 | --- | ---: |
 | Samastam Instruct v1, Q4_K_S | 1.47 GB |
-| Gemma 3 270M Instruct, Q8_0 | 292 MB |
-| Qwen3 0.6B, Q8_0 | 639 MB |
+| Gemma 3 1B Instruct, Q4_K_M | 806 MB |
+| Qwen3 1.7B, Q4_K_M | 1.11 GB |
 
 Model files are downloaded to the phone, one model at a time. The first-run onboarding flow downloads the recommended Samastam model. To try a different candidate later, open **Settings**, go to the model section, and open model management. Download the model there. In chat, use the model dropdown to switch between installed models. The dropdown indicates which model is active, which installed models can be activated, and which models still need to be downloaded. Remove a model from model management before downloading another if you need to free device storage.
 

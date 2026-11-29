@@ -4,8 +4,8 @@
 import type { GgufModelDefinition, ModelGenerationConfig } from '../../types/models';
 
 export const SAMASTAM_MODEL_ID = 'samastam-it-v1-q4_k_s';
-export const GEMMA_3_270M_MODEL_ID = 'gemma-3-270m-it-q8_0';
-export const QWEN3_06B_MODEL_ID = 'qwen3-0.6b-q8_0';
+export const GEMMA_3_1B_MODEL_ID = 'gemma-3-1b-it-q4_k_m';
+export const QWEN3_1_7B_MODEL_ID = 'qwen3-1.7b-q4_k_m';
 
 export const SAMASTAM_SYSTEM_PROMPT = `You are [ai]sahaya, a highly intelligent and friendly offline personal assistant.
 You are running entirely on the user's mobile device. All conversations are strictly private.
@@ -38,9 +38,9 @@ const gemmaGenerationConfig: ModelGenerationConfig = {
   systemPromptMode: 'prepend-to-user',
   contextSize: 1024,
   temperature: 0.7,
-  topP: 0.8,
-  topK: 20,
-  maxNewTokens: 256,
+  topP: 0.95,
+  topK: 64,
+  maxNewTokens: 512,
   repetitionPenalty: 1.1,
   minP: 0,
   stopTokens: ['<end_of_turn>', '<eos>'],
@@ -53,7 +53,7 @@ const qwenGenerationConfig: ModelGenerationConfig = {
   temperature: 0.7,
   topP: 0.8,
   topK: 20,
-  maxNewTokens: 256,
+  maxNewTokens: 512,
   repetitionPenalty: 1.1,
   minP: 0,
   presencePenalty: 1.5,
@@ -88,22 +88,22 @@ export const samastamDefinition: GgufModelDefinition = {
   systemPrompt: defaultSystemPrompt,
 };
 
-export const gemma270mDefinition: GgufModelDefinition = {
-  id: GEMMA_3_270M_MODEL_ID,
+export const gemma1bDefinition: GgufModelDefinition = {
+  id: GEMMA_3_1B_MODEL_ID,
   version: '1.0.0',
-  displayName: 'Gemma 3 270M IT (Q8_0)',
+  displayName: 'Gemma 3 1B IT (Q4_K_M)',
   family: 'gemma',
   format: 'gguf',
-  quantization: 'Q8_0',
-  parameterCount: 270_000_000,
-  fileName: 'gemma-3-270m-it-Q8_0.gguf',
-  downloadUrl: 'https://huggingface.co/ggml-org/gemma-3-270m-it-GGUF/resolve/main/gemma-3-270m-it-Q8_0.gguf',
-  fileSize: 292_000_000,
-  requiredStorage: 400_000_000,
-  minimumMemory: 2_000_000_000,
+  quantization: 'Q4_K_M',
+  parameterCount: 1_000_000_000,
+  fileName: 'gemma-3-1b-it-Q4_K_M.gguf',
+  downloadUrl: 'https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf',
+  fileSize: 806_058_240,
+  requiredStorage: 1_000_000_000,
+  minimumMemory: 3_000_000_000,
   minimumDeviceRequirements: {
-    minimumRamBytes: 2_000_000_000,
-    minimumStorageBytes: 500_000_000,
+    minimumRamBytes: 3_000_000_000,
+    minimumStorageBytes: 1_200_000_000,
     preferredArchitectures: ['arm64'],
   },
   runtimeIdentifier: 'llama-cpp-gguf',
@@ -115,22 +115,22 @@ export const gemma270mDefinition: GgufModelDefinition = {
   systemPrompt: defaultSystemPrompt,
 };
 
-export const qwen06bDefinition: GgufModelDefinition = {
-  id: QWEN3_06B_MODEL_ID,
+export const qwen1_7bDefinition: GgufModelDefinition = {
+  id: QWEN3_1_7B_MODEL_ID,
   version: '1.0.0',
-  displayName: 'Qwen3 0.6B (Q8_0)',
+  displayName: 'Qwen3 1.7B (Q4_K_M)',
   family: 'qwen',
   format: 'gguf',
-  quantization: 'Q8_0',
-  parameterCount: 600_000_000,
-  fileName: 'Qwen3-0.6B-Q8_0.gguf',
-  downloadUrl: 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf',
-  fileSize: 639_000_000,
-  requiredStorage: 800_000_000,
-  minimumMemory: 2_000_000_000,
+  quantization: 'Q4_K_M',
+  parameterCount: 1_700_000_000,
+  fileName: 'Qwen3-1.7B-Q4_K_M.gguf',
+  downloadUrl: 'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf',
+  fileSize: 1_107_409_472,
+  requiredStorage: 1_400_000_000,
+  minimumMemory: 3_500_000_000,
   minimumDeviceRequirements: {
-    minimumRamBytes: 2_000_000_000,
-    minimumStorageBytes: 1_000_000_000,
+    minimumRamBytes: 3_500_000_000,
+    minimumStorageBytes: 1_600_000_000,
     preferredArchitectures: ['arm64'],
   },
   runtimeIdentifier: 'llama-cpp-gguf',
@@ -147,8 +147,8 @@ export class ModelRegistry {
 
   constructor(definitions: GgufModelDefinition[] = [
     samastamDefinition,
-    gemma270mDefinition,
-    qwen06bDefinition,
+    gemma1bDefinition,
+    qwen1_7bDefinition,
   ]) {
     this.models = new Map(definitions.map((model) => [model.id, model]));
   }
