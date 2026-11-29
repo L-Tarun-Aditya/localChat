@@ -4,13 +4,14 @@
 //   verify checksum → rename to final → init → smoke test → mark ready
 
 import * as FileSystem from 'expo-file-system/legacy';
-import * as Crypto from 'expo-crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ModelInstallRecord, ModelState, AppError } from '../../types';
 import type { GgufModelDefinition } from '../../types/models';
 import { appConfig } from '../../config/appConfig';
 import { createAppError } from '../../utils/errors';
 
 export type ModelManagerListener = (records: ModelInstallRecord[]) => void;
+const ACTIVE_MODEL_KEY = 'sahaya.active-model-id';
 
 export class ModelManager {
   private records: Map<string, ModelInstallRecord> = new Map();
@@ -45,6 +46,32 @@ export class ModelManager {
 
   getActiveModel(): ModelInstallRecord | undefined {
     return this.getAllRecords().find((r) => r.state === 'active');
+  }
+
+  async getPreferredInstalledModel(
+    definitions: GgufModelDefinition[],
+  ): Promise<GgufModelDefinition | undefined> {
+    await this.initialize(definitions);
+
+    const savedId = await AsyncStorage.getItem(ACTIVE_MODEL_KEY).catch(() => null);
+    const savedDefinition = definitions.find((definition) => definition.id === savedId);
+    const savedRecord = savedDefinition ? this.getRecord(savedDefinition.id) : undefined;
+    if (
+      savedDefinition &&
+      savedRecord?.localPath &&
+      (savedRecord.state === 'installed' || savedRecord.state === 'active')
+    ) {
+      return savedDefinition;
+    }
+
+    const active = this.getActiveModel();
+    if (active) return definitions.find((definition) => definition.id === active.modelId);
+
+    const installed = definitions.find((definition) => {
+      const record = this.getRecord(definition.id);
+      return Boolean(record?.localPath && (record.state === 'installed' || record.state === 'active'));
+    });
+    return installed ?? definitions.find((definition) => definition.isRecommended);
   }
 
   // ---------------------------------------------------------------------------
@@ -189,25 +216,32 @@ export class ModelManager {
 
     // --- Initialize the model and run smoke test ---
     onInitProgress?.('Initializing model...');
-    await this.initializeAndTest(finalPath, modelId);
+    await this.initializeAndTest(finalPath, definition);
   }
 
   // ---------------------------------------------------------------------------
   // Initialize and smoke-test via the inference provider
   // ---------------------------------------------------------------------------
 
-  private async initializeAndTest(modelPath: string, modelId: string): Promise<void> {
+  private async initializeAndTest(
+    modelPath: string,
+    definition: GgufModelDefinition,
+  ): Promise<void> {
     // Import lazily to avoid circular dependency
-    const { localInferenceProvider } = await import('../inference/SarvamInferenceProvider');
+    const { localInferenceProvider } = await import('../inference/LlamaCppInferenceProvider');
 
     try {
-      await localInferenceProvider.initialize(modelPath);
+      await localInferenceProvider.initialize(modelPath, definition);
+      this.getAllRecords()
+        .filter((record) => record.state === 'active' && record.modelId !== definition.id)
+        .forEach((record) => this.setRecord(record.modelId, { state: 'installed' }));
       // initialize() already runs the smoke test internally
-      this.setRecord(modelId, { state: 'active' });
+      this.setRecord(definition.id, { state: 'active' });
+      await AsyncStorage.setItem(ACTIVE_MODEL_KEY, definition.id).catch(() => {});
     } catch (err) {
       // The file exists but the model failed to initialize.
       // Mark as error — do NOT delete the file (user may try again).
-      this.setRecord(modelId, {
+      this.setRecord(definition.id, {
         state: 'error',
         errorMessage:
           err instanceof Error ? err.message : 'Model initialization failed',
@@ -225,10 +259,7 @@ export class ModelManager {
     onProgress?: (status: string) => void,
   ): Promise<void> {
     const record = this.records.get(definition.id);
-    if (
-      !record ||
-      (record.state !== 'installed' && record.state !== 'update-available')
-    ) {
+    if (!record || !['installed', 'update-available', 'active'].includes(record.state)) {
       throw createAppError(
         'MODEL_INITIALIZATION_FAILED',
         'Cannot activate a model that is not installed.',
@@ -236,16 +267,15 @@ export class ModelManager {
       );
     }
 
-    const modelPath = this.modelPath(definition);
-
-    // Deactivate current active model first (don't dispose — user may cancel)
-    const active = this.getActiveModel();
-    if (active && active.modelId !== definition.id) {
-      this.setRecord(active.modelId, { state: 'installed' });
+    if (record.state === 'active') {
+      const { localInferenceProvider } = await import('../inference/LlamaCppInferenceProvider');
+      if (localInferenceProvider.isReady()) return;
     }
 
+    const modelPath = this.modelPath(definition);
+
     onProgress?.('Loading model...');
-    await this.initializeAndTest(modelPath, definition.id);
+    await this.initializeAndTest(modelPath, definition);
   }
 
   // ---------------------------------------------------------------------------
@@ -253,6 +283,13 @@ export class ModelManager {
   // ---------------------------------------------------------------------------
 
   async removeModel(definition: GgufModelDefinition): Promise<void> {
+    const { localInferenceProvider } = await import('../inference/LlamaCppInferenceProvider');
+    const record = this.records.get(definition.id);
+    if (record?.state === 'active') {
+      await localInferenceProvider.dispose();
+      await AsyncStorage.removeItem(ACTIVE_MODEL_KEY).catch(() => {});
+    }
+
     const finalPath = this.modelPath(definition);
     const partialPath = this.partialPath(definition);
 

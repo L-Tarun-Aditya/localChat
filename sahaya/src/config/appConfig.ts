@@ -109,6 +109,8 @@ export const appConfig = {
   // UI
   // ---------------------------------------------------------------------------
   ui: {
+    /** Show the in-chat model picker for side-by-side local model experiments. */
+    chatModelSelectorEnabled: true,
     /** Debounce delay in ms for the context compression check after each message. */
     compressionCheckDebounceMs: 300,
 

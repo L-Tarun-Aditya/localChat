@@ -1,11 +1,12 @@
 // LocalInferenceProvider — interface contract.
 // The chat UI and all domain services import this interface only.
-// The concrete Gemma implementation is in SarvamInferenceProvider.ts.
+// The concrete llama.cpp implementation is in LlamaCppInferenceProvider.ts.
 
 import type { Message, InferenceOptions, GenerationChunk } from '../../types';
+import type { GgufModelDefinition } from '../../types/models';
 
 export interface LocalInferenceProvider {
-  initialize(modelPath: string): Promise<void>;
+  initialize(modelPath: string, definition?: GgufModelDefinition): Promise<void>;
   generate(messages: Message[], options?: InferenceOptions): Promise<string>;
   stream(messages: Message[], options?: InferenceOptions): AsyncGenerator<GenerationChunk>;
   cancel(): void;
@@ -21,7 +22,7 @@ export class StubLocalInferenceProvider implements LocalInferenceProvider {
   private ready = false;
   private cancelled = false;
 
-  async initialize(_modelPath: string): Promise<void> {
+  async initialize(_modelPath: string, _definition?: GgufModelDefinition): Promise<void> {
     await new Promise((r) => setTimeout(r, 50));
     this.ready = true;
   }

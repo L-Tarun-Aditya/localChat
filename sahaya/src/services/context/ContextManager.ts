@@ -1,5 +1,5 @@
 // ContextManager — tracks token usage and triggers compression when needed.
-// Uses the SarvamInferenceProvider's tokenize() for accurate counts when available,
+// Uses the local inference provider's tokenize() for accurate counts when available,
 // falls back to the character approximation from appConfig.
 
 import type { Message, ContextState } from '../../types';

@@ -1,5 +1,5 @@
-// SarvamInferenceProvider — concrete llama.rn implementation of LocalInferenceProvider.
-// Wraps the llama.cpp GGUF runtime to run Sarvam 3 270M on-device.
+// Model-agnostic llama.rn implementation of LocalInferenceProvider.
+// Wraps the llama.cpp GGUF runtime and delegates chat formatting to each model profile.
 // The chat UI never imports from llama.rn directly — it only uses this adapter.
 
 import {
@@ -11,29 +11,21 @@ import {
 } from 'llama.rn';
 import type { Message, InferenceOptions, GenerationChunk } from '../../types';
 import type { LocalInferenceProvider } from './LocalInferenceProvider';
-import {
-  samastamGenerationConfig,
-  SAMASTAM_SYSTEM_PROMPT,
-} from '../models/ModelRegistry';
-import { appConfig } from '../../config/appConfig';
+import { samastamDefinition } from '../models/ModelRegistry';
+import type { GgufModelDefinition } from '../../types/models';
 import { createAppError } from '../../utils/errors';
 
-// n_ctx for the GGUF context. Matches appConfig.context.maxTokenCapacity.
-const N_CTX = appConfig.context.maxTokenCapacity;
-
-// Offload as many layers as possible to Metal (iOS) / OpenCL (Android).
-const N_GPU_LAYERS = 99;
-
-export class SarvamInferenceProvider implements LocalInferenceProvider {
+export class LlamaCppInferenceProvider implements LocalInferenceProvider {
   private context: LlamaContext | null = null;
   private activeStopFn: (() => Promise<void>) | null = null;
   private ready = false;
+  private definition: GgufModelDefinition = samastamDefinition;
 
   // ---------------------------------------------------------------------------
   // initialize
   // ---------------------------------------------------------------------------
 
-  async initialize(modelPath: string): Promise<void> {
+  async initialize(modelPath: string, definition: GgufModelDefinition = samastamDefinition): Promise<void> {
     if (this.context) {
       await this.dispose();
     }
@@ -58,7 +50,7 @@ export class SarvamInferenceProvider implements LocalInferenceProvider {
       this.context = await initLlama({
         model: posixPath,
         use_mlock: false, // DO NOT lock 2GB in mobile RAM, this causes OS freezing!
-        n_ctx: 1024, // Greatly reduced from N_CTX (4096) to save 500MB+ of KV Cache RAM
+        n_ctx: definition.generationConfig.contextSize,
         n_batch: 256, // Lower batch size to prevent memory spikes
         n_threads: 2, // Reduce CPU thermal throttling
         n_gpu_layers: 0, // Disable GPU offload temporarily. The Q8 quant is too heavy for some mobile GPUs and causes freezes.
@@ -67,12 +59,13 @@ export class SarvamInferenceProvider implements LocalInferenceProvider {
     } catch (err) {
       throw createAppError(
         'MODEL_INITIALIZATION_FAILED',
-        'Failed to initialize Sarvam model context.',
+        `Failed to initialize ${definition.displayName} model context.`,
         true,
         err,
       );
     }
 
+    this.definition = definition;
     // Smoke test — confirms the model can actually generate
     await this.smokeTest();
     this.ready = true;
@@ -284,17 +277,46 @@ export class SarvamInferenceProvider implements LocalInferenceProvider {
 
   /**
    * Build the completion params object for llama.rn.
-   * Uses the Samastam generation config from ModelRegistry.
-   * The model uses Alpaca-like Instruction/Response format.
+   * Alpaca models use their explicit prompt format; other GGUF models use
+   * llama.cpp's model-specific chat template embedded in GGUF metadata.
    */
   private buildParams(
     messages: Message[],
     options?: InferenceOptions,
   ): object {
-    const cfg = samastamGenerationConfig;
+    const definition = this.definition;
+    const cfg = definition.generationConfig;
     const maxTokens = options?.maxTokens ?? cfg.maxNewTokens;
 
-    let contextBlock = `${SAMASTAM_SYSTEM_PROMPT}\n`;
+    if (cfg.promptFormat === 'gguf-template') {
+      const systemContext = [definition.systemPrompt, ...messages.filter((m) => m.role === 'system').map((m) => m.content)]
+        .filter(Boolean).join('\n\n');
+      const chatMessages: Array<{ role: Message['role']; content: string }> = messages
+        .filter((m) => m.role !== 'system')
+        .map((m) => ({ role: m.role, content: m.content }));
+      if (systemContext) {
+        if (cfg.systemPromptMode === 'system-role') {
+          chatMessages.unshift({ role: 'system', content: systemContext });
+        } else {
+          const firstUser = chatMessages.find((m) => m.role === 'user');
+          if (firstUser) firstUser.content = `${systemContext}\n\n${firstUser.content}`;
+        }
+      }
+      return {
+        messages: chatMessages,
+        n_predict: Math.min(maxTokens, cfg.maxNewTokens),
+        temperature: options?.temperature ?? cfg.temperature,
+        top_p: options?.topP ?? cfg.topP,
+        top_k: cfg.topK,
+        min_p: cfg.minP,
+        repeat_penalty: cfg.repetitionPenalty,
+        presence_penalty: cfg.presencePenalty,
+        stop: cfg.stopTokens,
+        chat_template_kwargs: cfg.chatTemplateKwargs,
+      };
+    }
+
+    let contextBlock = `${definition.systemPrompt}\n`;
     const chatTurns: Message[] = [];
 
     // Separate system messages (memory context) from the actual chat turns
@@ -345,10 +367,7 @@ export class SarvamInferenceProvider implements LocalInferenceProvider {
     if (!this.context) return;
     try {
       const result = await this.context.completion({
-        prompt: '### Instruction:\nHi\n\n### Response:\n',
-        n_predict: 8,
-        temperature: 0.1,
-        stop: samastamGenerationConfig.stopTokens,
+        ...this.buildParams([{ role: 'user', content: 'Hi' } as Message], { maxTokens: 8 }),
       });
       if (!result || typeof result.text !== 'string') {
         throw new Error('Smoke test returned unexpected result');
@@ -364,4 +383,4 @@ export class SarvamInferenceProvider implements LocalInferenceProvider {
   }
 }
 
-export const localInferenceProvider = new SarvamInferenceProvider();
+export const localInferenceProvider = new LlamaCppInferenceProvider();

@@ -28,6 +28,19 @@ const baseModel: GgufModelDefinition = {
   languageSupport: ['kn', 'en'],
   isRecommended: true,
   contextLength: 4096,
+  generationConfig: {
+    promptFormat: 'gguf-template',
+    systemPromptMode: 'system-role',
+    contextSize: 1024,
+    temperature: 0.7,
+    topP: 0.8,
+    topK: 20,
+    maxNewTokens: 256,
+    repetitionPenalty: 1.1,
+    minP: 0,
+    stopTokens: ['<end_of_turn>'],
+  },
+  systemPrompt: 'Be helpful.',
 };
 
 const compatibleDevice: DeviceCapabilities = {

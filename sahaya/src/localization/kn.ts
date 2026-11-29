@@ -25,6 +25,16 @@ export const kn: Strings = {
     privacyTag: '100% ಸಾಧನದಲ್ಲಿ • ಖಾಸಗಿ ಮತ್ತು ಸ್ಥಳೀಯ',
     onlineTag: 'ಸ್ಥಳೀಯ ಸಹಾಯಕ (ಆಫ್‌ಲೈನ್)',
     readyLabel: 'ಸಿದ್ಧ • Ready',
+    modelSelector: {
+      title: 'ಮಾದರಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+      active: 'ಪ್ರಸ್ತುತ ಸಕ್ರಿಯವಾಗಿದೆ',
+      installed: 'ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ • ಬಳಸಲು ಒತ್ತಿ',
+      notDownloaded: 'ಡೌನ್‌ಲೋಡ್ ಆಗಿಲ್ಲ',
+      downloading: 'ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ',
+      verifying: 'ಮಾದರಿಯನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ',
+      switching: 'ಮಾದರಿಯನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',
+      failed: 'ಈ ಮಾದರಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ',
+    },
     chips: {
       morningWalk: 'ಬೆಳಗಿನ ವಾಕ್ ಯೋಜಿಸಿ',
       newsDigest: 'ಸುದ್ದಿ ಸಾರಾಂಶ',

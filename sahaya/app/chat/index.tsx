@@ -24,10 +24,11 @@ import {
   ErrorState,
 } from '../../src/components/index';
 import { MessageBubble } from '../../src/components/MessageBubble';
+import { ChatModelSelector } from '../../src/components/ChatModelSelector';
 import { useLocalization } from '../../src/state/LocalizationContext';
 import { conversationRepository } from '../../src/repositories/ConversationRepository';
 import { memoryRepository } from '../../src/repositories/MemoryRepository';
-import { localInferenceProvider } from '../../src/services/inference/SarvamInferenceProvider';
+import { localInferenceProvider } from '../../src/services/inference/LlamaCppInferenceProvider';
 import { sarvamProvider } from '../../src/services/online/SarvamProvider';
 import { GenerationController } from '../../src/services/inference/GenerationController';
 import { MemoryRetriever } from '../../src/services/memory/MemoryRetriever';
@@ -87,11 +88,12 @@ export default function ChatScreen() {
         if (!localInferenceProvider.isReady()) {
           const definitions = modelRegistry.getAll();
           await modelManager.initialize(definitions);
-          const record = modelManager.getAllRecords().find(
-            r => r.state === 'installed' || r.state === 'active'
-          );
-          if (record?.localPath) {
-            await localInferenceProvider.initialize(record.localPath);
+          const definition = await modelManager.getPreferredInstalledModel(definitions);
+          const record = definition && modelManager.getRecord(definition.id);
+          if (definition && record?.localPath && record.state !== 'active') {
+            await modelManager.activateModel(definition);
+          } else if (definition && record?.localPath && !localInferenceProvider.isReady()) {
+            await modelManager.activateModel(definition);
           }
         }
       } catch (err) {
@@ -337,6 +339,7 @@ export default function ChatScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          <ChatModelSelector disabled={phase === 'generating'} />
           {isIdle ? (
             <View style={styles.idleCenter}>
               {/* Privacy tag */}

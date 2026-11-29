@@ -26,6 +26,16 @@ export const en = {
     privacyTag: '100% On-Device • Private & Local',
     onlineTag: 'ಸ್ಥಳೀಯ ಸಹಾಯಕ (On-device offline)',
     readyLabel: 'Ready • ಕಾಯುತ್ತಿದೆ',
+    modelSelector: {
+      title: 'Choose a model',
+      active: 'Currently active',
+      installed: 'Downloaded • Tap to use',
+      notDownloaded: 'Not downloaded',
+      downloading: 'Downloading',
+      verifying: 'Checking model',
+      switching: 'Loading model…',
+      failed: 'Could not load this model',
+    },
     chips: {
       morningWalk: 'Plan morning walk',
       newsDigest: 'Summary of news',
@@ -208,6 +218,16 @@ export type Strings = {
     privacyTag: string;
     onlineTag: string;
     readyLabel: string;
+    modelSelector: {
+      title: string;
+      active: string;
+      installed: string;
+      notDownloaded: string;
+      downloading: string;
+      verifying: string;
+      switching: string;
+      failed: string;
+    };
     chips: { morningWalk: string; newsDigest: string; coffeeTip: string };
   };
   activeChat: {

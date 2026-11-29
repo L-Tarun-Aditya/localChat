@@ -17,7 +17,7 @@ import { useLocalization } from '../src/state/LocalizationContext';
 import { LanguageSwitcher } from '../src/components/index';
 import { modelManager } from '../src/services/models/ModelManager';
 import { modelRegistry, samastamDefinition } from '../src/services/models/ModelRegistry';
-import { localInferenceProvider } from '../src/services/inference/SarvamInferenceProvider';
+import { localInferenceProvider } from '../src/services/inference/LlamaCppInferenceProvider';
 import type { ModelInstallRecord } from '../src/types';
 
 const ONBOARDING_DONE_KEY = 'sahaya_onboarding_complete';
@@ -111,15 +111,15 @@ export default function OnboardingScreen() {
         }
         // Initialize model manager to check existing install state
         await modelManager.initialize(modelRegistry.getAll());
-        const record = modelManager.getRecord(samastamDefinition.id);
+        const definition = await modelManager.getPreferredInstalledModel(modelRegistry.getAll());
+        const record = definition && modelManager.getRecord(definition.id);
 
-        if (record?.state === 'active' || record?.state === 'installed') {
-          // Model already on disk — just initialize it
+        if (definition && record?.localPath && (record.state === 'active' || record.state === 'installed')) {
           setPhase('initializing');
           setStatusText('Loading model...');
           setDownloadProgress(99);
           if (record.localPath && !localInferenceProvider.isReady()) {
-            await localInferenceProvider.initialize(record.localPath);
+            await modelManager.activateModel(definition);
           }
           await navigateToChatAndMarkDone();
         } else {
